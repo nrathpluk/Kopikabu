@@ -1,0 +1,16 @@
+{
+  "name": "สมุดต้นทุนหุ้น",
+  "short_name": "สมุดหุ้น",
+  "description": "บันทึกต้นทุนหุ้น กำไร/ขาดทุน ปันผล และจุดรับ",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#EDEFF3",
+  "theme_color": "#1D5A72",
+  "lang": "th",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
