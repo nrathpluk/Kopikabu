@@ -504,7 +504,7 @@ const D=iso=>new Date(iso+"T00:00:00");
 /* ---------- state ---------- */
 function base(){
   return {v:4, isSample:false, updatedAt:new Date().toISOString(),
-    settings:{fee:0.157, vat:7, feeUS:0, fx:36.20, taxTH:10, taxUS:15, warnSym:25, warnSec:40, autoRefresh:false},
+    settings:{fee:0.157, vat:7, feeUS:0, fx:36.20, taxTH:10, taxUS:15, warnSym:25, warnSec:40, autoRefresh:false, defCcy:"USD"},
     lots:[], prices:{}, dividends:[], cash:[], sectors:{}, snaps:[], targets:{}, phist:{}, watch:[], lastQuote:""};
 }
 function sampleState(){
@@ -1368,6 +1368,17 @@ async function levelsDialog(sym){
     toast("ตั้ง"+AP_LABEL[field]+"ของ "+sym+" ที่ "+money(v));
   });
 }
+async function fetchOne(sym, ccy){
+  if(!CAN_QUOTE||!sym) return null;
+  try{
+    const key=apiSym(sym,ccy);
+    const r=await fetch("/api/quote?symbols="+encodeURIComponent(key));
+    if(!r.ok) return null;
+    const j=await r.json();
+    const q=(j.quotes||{})[key];
+    return (q&&q.price>0)?q:null;
+  }catch(e){ return null; }
+}
 function setAutoRefresh(){
   clearInterval(autoTimer); autoTimer=null;
   if(!CAN_QUOTE||!S().autoRefresh) return;
@@ -1463,15 +1474,21 @@ function buyDialog(pre){
       if(addLot(sy,cc,q,pr,dt,body.querySelector("#bNote").value.trim(),fx)) closeModal();
     },"เพิ่มรายการซื้อ");
   const host=document.getElementById("modalHost");
-  const bCcy=host.querySelector("#bCcy"), bFxWrap=host.querySelector("#bFxWrap"), bSym=host.querySelector("#bSym");
-  bCcy.value=ccy;
+  const bCcy=host.querySelector("#bCcy"), bFxWrap=host.querySelector("#bFxWrap"),
+        bSym=host.querySelector("#bSym"), bPrice=host.querySelector("#bPrice");
+  bCcy.value = sym ? ccy : (S().defCcy||"USD");
   const sync=()=>{ bFxWrap.hidden=bCcy.value==="THB"; };
   bCcy.onchange=sync;
-  bSym.onchange=()=>{
+  bSym.onchange=async()=>{
     const s2=bSym.value.trim().toUpperCase();
-    if(state.lots.some(l=>l.symbol===s2)||state.watch.some(w=>w.sym===s2)){ bCcy.value=ccyOf(s2); }
-    const lp=lastPrice(s2); if(lp>0&&!host.querySelector("#bPrice").value) host.querySelector("#bPrice").value=lp;
+    if(!s2) return;
+    if(state.lots.some(l=>l.symbol===s2)||state.watch.some(w=>w.sym===s2)) bCcy.value=ccyOf(s2);
     sync();
+    if(bPrice.value) return;
+    const lp=lastPrice(s2);
+    if(lp>0){ bPrice.value=lp; return; }
+    const q=await fetchOne(s2,bCcy.value);
+    if(q&&!bPrice.value) bPrice.value=q.price;
   };
   sync();
 }
@@ -1577,30 +1594,71 @@ function targetDialog(sym){
 document.getElementById("btnAddWatch").onclick=()=>{
   openModal("เฝ้าดูหุ้นที่ยังไม่ได้ซื้อ", `
     <div class="grid3">
-      <label class="f">ชื่อหุ้น<input id="wSym" placeholder="เช่น OR"></label>
-      <label class="f">สกุลเงิน<select id="wCcy"><option value="THB">฿ ไทย</option><option value="USD">$ US</option></select></label>
-      <label class="f">ราคาล่าสุด<input type="number" step="any" min="0" class="num" id="wPrice"></label>
+      <label class="f">ชื่อหุ้น<input id="wSym" placeholder="เช่น NVDA" autocomplete="off"></label>
+      <label class="f">สกุลเงิน<select id="wCcy">
+        <option value="USD">$ US</option><option value="THB">฿ ไทย</option></select></label>
+      <label class="f">ราคาล่าสุด<input type="number" step="any" min="0" class="num" id="wPrice"
+        placeholder="${CAN_QUOTE?"ดึงให้เอง":"กรอกเอง"}"></label>
     </div>
+    <p class="hint" id="wNote">${CAN_QUOTE
+      ? "พิมพ์ชื่อหุ้นแล้วคลิกออกจากช่อง ระบบจะดึงราคาล่าสุดมาให้เอง"
+      : "หน้านี้ดึงราคาอัตโนมัติไม่ได้ กรอกราคาล่าสุดเองนะ"}</p>
     <div class="grid3" style="margin-top:12px">
       <label class="f">จุดรับ<input type="number" step="any" min="0" class="num" id="wBuy"></label>
       <label class="f">จุดรับที่ 2<input type="number" step="any" min="0" class="num" id="wBuy2"></label>
       <label class="f">เป้าขาย<input type="number" step="any" min="0" class="num" id="wSell"></label>
     </div>
-    <label class="f" style="margin-top:12px">โน้ต<input id="wNote" placeholder="เช่น รอย่อแถวแนวรับเดิม"></label>`,
+    <label class="f" style="margin-top:12px">โน้ต<input id="wNote2" placeholder="เช่น รอย่อแถวแนวรับเดิม"></label>`,
     body=>{
       const sym=body.querySelector("#wSym").value.trim().toUpperCase();
-      const price=+body.querySelector("#wPrice").value;
-      if(!sym||!(price>0)){ toast("ใส่ชื่อหุ้นและราคาล่าสุดก่อนนะ"); return; }
-      clearSampleIfNeeded();
-      state.watch=state.watch.filter(w=>w.sym!==sym);
-      state.watch.push({id:uid(), sym, ccy:body.querySelector("#wCcy").value, price,
-        note:body.querySelector("#wNote").value.trim()});
-      setTarget(sym,"buy",+body.querySelector("#wBuy").value);
-      setTarget(sym,"buy2",+body.querySelector("#wBuy2").value);
-      setTarget(sym,"sell",+body.querySelector("#wSell").value);
-      recordPrice(sym,price);
-      closeModal(); persist(); toast("เพิ่ม "+sym+" เข้ารายการเฝ้าดูแล้ว");
+      if(!sym){ toast("ใส่ชื่อหุ้นก่อนนะ"); return; }
+      const ccy=body.querySelector("#wCcy").value;
+      const save=price=>{
+        clearSampleIfNeeded();
+        state.watch=state.watch.filter(w=>w.sym!==sym);
+        state.watch.push({id:uid(), sym, ccy, price, note:body.querySelector("#wNote2").value.trim()});
+        setTarget(sym,"buy",+body.querySelector("#wBuy").value);
+        setTarget(sym,"buy2",+body.querySelector("#wBuy2").value);
+        setTarget(sym,"sell",+body.querySelector("#wSell").value);
+        recordPrice(sym,price);
+        closeModal(); persist(); toast("เพิ่ม "+sym+" เข้ารายการเฝ้าดูแล้ว");
+      };
+      const typed=+body.querySelector("#wPrice").value;
+      if(typed>0) return save(typed);
+      const ok=document.querySelector("[data-ok]");
+      if(ok){ ok.disabled=true; ok.textContent="กำลังดึงราคา…"; }
+      fetchOne(sym,ccy).then(q=>{
+        if(ok){ ok.disabled=false; ok.textContent="เฝ้าดู"; }
+        if(q) save(q.price);
+        else toast("ดึงราคา "+sym+" ไม่ได้ — เช็กชื่อหุ้นอีกที หรือกรอกราคาเอง");
+      });
     },"เฝ้าดู");
+  const host=document.getElementById("modalHost");
+  const wSym=host.querySelector("#wSym"), wCcy=host.querySelector("#wCcy"),
+        wPrice=host.querySelector("#wPrice"), note=host.querySelector("#wNote");
+  wCcy.value=S().defCcy||"USD";
+  let last="";
+  const pull=async()=>{
+    const sym=wSym.value.trim().toUpperCase();
+    if(!sym||!CAN_QUOTE) return;
+    const known=state.lots.find(l=>l.symbol===sym)||state.watch.find(w=>w.sym===sym);
+    if(known){ wCcy.value=known.ccy; }
+    const tag=sym+wCcy.value;
+    if(tag===last) return;
+    last=tag;
+    note.textContent="กำลังดึงราคาล่าสุดของ "+sym+"…";
+    const q=await fetchOne(sym,wCcy.value);
+    if(q){
+      wPrice.value=q.price;
+      note.innerHTML="ราคาล่าสุดของ <b>"+esc(sym)+"</b> คือ <b class=\"num\">"+cs(wCcy.value)+money(q.price)+"</b>"+
+        (q.src==="yahoo"?" (ช้ากว่าตลาดจริงราว 15 นาที)":" (ราคาสด)")+" — แก้ทับได้";
+    }else{
+      note.textContent="ดึงราคา "+sym+" ไม่ได้ ลองเช็กชื่อหุ้น หรือกรอกราคาเอง";
+    }
+  };
+  wSym.addEventListener("change",pull);
+  wSym.addEventListener("blur",pull);
+  wCcy.addEventListener("change",()=>{ last=""; pull(); });
 };
 function delLot(id){
   const l=state.lots.find(x=>x.id===id); if(!l) return;
@@ -1729,7 +1787,7 @@ document.getElementById("btnCloseTip").onclick=()=>{
   try{ localStorage.setItem(TIPKEY,"1"); }catch(e){}
 };
 document.getElementById("btnSettings").onclick=()=>{
-  openModal("ตั้งค่า", `
+  const host0=openModal("ตั้งค่า", `
     <h4>ค่าคอมมิชชั่น</h4>
     <div class="grid3">
       <label class="f">หุ้นไทย (%)<input type="number" step="any" min="0" value="${S().fee}" id="sFee"></label>
@@ -1746,6 +1804,8 @@ document.getElementById("btnSettings").onclick=()=>{
     <p class="hint">อัตราภาษีเป็นแค่ค่าเริ่มต้นตอนกรอกปันผล แก้ทับรายครั้งได้เสมอ</p>
     <div class="hr"></div>
     <h4>ราคาอัตโนมัติ</h4>
+    <label class="f" style="margin-bottom:12px">สกุลเงินตั้งต้นเวลาเพิ่มหุ้นตัวใหม่
+      <select id="sDef"><option value="USD">$ หุ้นอเมริกา</option><option value="THB">฿ หุ้นไทย</option></select></label>
     <label class="f" style="flex-direction:row; align-items:center; gap:9px; text-transform:none; font-size:13.5px; color:var(--ink-2)">
       <input type="checkbox" id="sAuto" style="width:auto" ${S().autoRefresh?"checked":""}>
       อัปเดตราคาหุ้น US อัตโนมัติทุก 1 นาที ระหว่างเปิดหน้านี้ค้างไว้
@@ -1767,8 +1827,10 @@ document.getElementById("btnSettings").onclick=()=>{
       S().warnSym=Math.min(100,Math.max(1,g("#sWS")||25));
       S().warnSec=Math.min(100,Math.max(1,g("#sWG")||40));
       const chk=body.querySelector("#sAuto"); if(chk) S().autoRefresh=chk.checked;
+      const df=body.querySelector("#sDef"); if(df) S().defCcy=df.value;
       closeModal(); persist(); setAutoRefresh(); toast("บันทึกการตั้งค่าแล้ว");
     });
+  const df0=host0.querySelector("#sDef"); if(df0) df0.value=S().defCcy||"USD";
 };
 document.getElementById("btnData").onclick=async()=>{
   const json=JSON.stringify(state,null,2);
