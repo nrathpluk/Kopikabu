@@ -5,6 +5,7 @@ self.addEventListener("fetch", function(e){
   var r = e.request;
   if (r.method !== "GET") return;
   var u = new URL(r.url);
+  if (u.pathname.indexOf("/api/") === 0) return;   // ราคาสด ห้ามแคช
   var mine = u.origin === self.location.origin ||
              u.href.indexOf("/storage/v1/object/public/app/") > -1;
   if (!mine) return;

@@ -367,6 +367,7 @@ footer{color:var(--ink-3); font-size:12.5px; display:flex; gap:14px; flex-wrap:w
         <h2>หุ้นที่ถืออยู่</h2>
         <div class="tools">
           <span class="meta" id="openMeta"></span>
+          <button class="btn mini ghost" id="btnQuote" type="button" hidden>↻ อัปเดตราคา</button>
           <button class="btn mini" id="btnAddLot" type="button">＋ เพิ่มรายการซื้อ</button>
         </div>
       </div>
@@ -388,6 +389,7 @@ footer{color:var(--ink-3); font-size:12.5px; display:flex; gap:14px; flex-wrap:w
         <h2>จุดรับที่เฝ้าอยู่</h2>
         <div class="tools">
           <span class="meta" id="lvlMeta"></span>
+          <button class="btn mini ghost" id="btnQuote2" type="button" hidden>↻ อัปเดตราคา</button>
           <button class="btn mini ghost" id="btnAddWatch" type="button">＋ เฝ้าดูหุ้นตัวใหม่</button>
         </div>
       </div>
@@ -479,8 +481,8 @@ const D=iso=>new Date(iso+"T00:00:00");
 /* ---------- state ---------- */
 function base(){
   return {v:4, isSample:false, updatedAt:new Date().toISOString(),
-    settings:{fee:0.157, vat:7, feeUS:0, fx:36.20, taxTH:10, taxUS:15, warnSym:25, warnSec:40},
-    lots:[], prices:{}, dividends:[], cash:[], sectors:{}, snaps:[], targets:{}, phist:{}, watch:[]};
+    settings:{fee:0.157, vat:7, feeUS:0, fx:36.20, taxTH:10, taxUS:15, warnSym:25, warnSec:40, autoRefresh:false},
+    lots:[], prices:{}, dividends:[], cash:[], sectors:{}, snaps:[], targets:{}, phist:{}, watch:[], lastQuote:""};
 }
 function sampleState(){
   const s=base(); s.isSample=true; s.updatedAt=new Date(0).toISOString();
@@ -565,6 +567,7 @@ function normalize(s){
       id:String(c.id||uid()), kind:c.kind==="out"?"out":"in", ccy:CCY[c.ccy]?c.ccy:"THB",
       amount:Math.abs(+c.amount)||0, fx:+c.fx||1, date:c.date||todayISO(), note:c.note||""})):[],
     sectors:(s.sectors&&typeof s.sectors==="object")?s.sectors:{},
+    lastQuote: s.lastQuote||"",
     snaps:Array.isArray(s.snaps)?s.snaps.filter(x=>x&&x.d).map(x=>({d:x.d,v:+x.v||0,c:+x.c||0})).slice(-1000):[],
     targets:{}, phist:{},
     watch:Array.isArray(s.watch)?s.watch.filter(w=>w&&w.sym).map(w=>({
@@ -999,7 +1002,7 @@ function renderHoldings(gs,value,multi){
       <div class="c r num" data-label="ต้นทุนเฉลี่ย">${money(g.avg)}<span class="sub-note">${cs(g.ccy)} ต่อหุ้น</span></div>
       <div class="c r" data-label="ราคาล่าสุด">
         <input class="px num" type="number" step="any" min="0" value="${g.last}" data-px="${esc(g.sym)}"
-          aria-label="ราคาล่าสุดของ ${esc(g.sym)}"></div>
+          aria-label="ราคาล่าสุดของ ${esc(g.sym)}"><span class="sub-note">${priceNote(g.sym)}</span></div>
       <div class="c r num" data-label="มูลค่า (฿)">${money(g.valueTHB)}${
         g.ccy!=="THB"?`<span class="sub-note">${cs(g.ccy)}${money(g.valueN)}</span>`:""}</div>
       <div class="c r" data-label="กำไร/ขาดทุน (฿)">
@@ -1233,6 +1236,68 @@ function renderClosed(multi){
     }).join("");
 }
 
+/* ---------- ดึงราคาจากอินเทอร์เน็ต ---------- */
+const CAN_QUOTE = !(window.claude && typeof window.claude.use === "function");
+let quoting=false, autoTimer=null;
+const apiSym = (sym,ccy) => ccy==="THB" ? sym+".BK" : sym;
+const backSym = s2 => s2.replace(/\.BK$/,"");
+function priceNote(sym){
+  const p=state.prices[sym];
+  if(!p||!p.at) return "กรอกเอง";
+  const d=new Date(p.at);
+  if(!isFinite(d.getTime())) return "กรอกเอง";
+  const src = p.src==="finnhub" ? "สด" : p.src==="yahoo" ? "ช้า 15 น." : "กรอกเอง";
+  const same = d.toDateString()===new Date().toDateString();
+  const when = same ? d.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"}) : thDate(p.at.slice(0,10));
+  return when+" · "+src;
+}
+async function fetchQuotes(scope, quiet){
+  if(!CAN_QUOTE||quoting) return;
+  const gs=buildGroups();
+  let items=gs.map(g=>({sym:g.sym, ccy:g.ccy}))
+    .concat(state.watch.map(w=>({sym:w.sym, ccy:w.ccy})));
+  if(scope==="us") items=items.filter(i=>i.ccy!=="THB");
+  const list=[...new Set(items.map(i=>apiSym(i.sym,i.ccy)))];
+  if(!list.length) return;
+  quoting=true;
+  const btns=[document.getElementById("btnQuote"), document.getElementById("btnQuote2")].filter(Boolean);
+  btns.forEach(b=>{ b.disabled=true; b.textContent="กำลังดึง…"; });
+  try{
+    const r=await fetch("/api/quote?symbols="+encodeURIComponent(list.join(",")));
+    if(!r.ok) throw new Error("http "+r.status);
+    const j=await r.json();
+    let n=0;
+    Object.keys(j.quotes||{}).forEach(k=>{
+      const q=j.quotes[k], sym=backSym(k);
+      if(!(q.price>0)) return;
+      state.prices[sym]={price:q.price, at:q.at, src:q.src};
+      recordPrice(sym,q.price);
+      const w=state.watch.find(x=>x.sym===sym); if(w) w.price=q.price;
+      n++;
+    });
+    const errs=Object.keys(j.errors||{});
+    state.lastQuote=new Date().toISOString();
+    if(n) persist(); else render();
+    if(!quiet){
+      const noKey=errs.some(k=>j.errors[k]==="no_key");
+      toast(noKey ? "หุ้นไทยอัปเดตแล้ว · หุ้น US ยังไม่ได้ตั้งค่า FINNHUB_KEY บน Vercel"
+        : "อัปเดต "+n+" ตัว"+(errs.length?" · ดึงไม่ได้ "+errs.length+" ตัว ("+errs.map(backSym).join(", ")+")":""));
+    }
+  }catch(e){
+    if(!quiet) toast("ดึงราคาไม่สำเร็จ — เช็กอินเทอร์เน็ตแล้วลองใหม่ ราคาที่กรอกเองยังอยู่ครบ");
+  }finally{
+    quoting=false;
+    btns.forEach(b=>{ b.disabled=false; b.textContent="↻ อัปเดตราคา"; });
+  }
+}
+function setAutoRefresh(){
+  clearInterval(autoTimer); autoTimer=null;
+  if(!CAN_QUOTE||!S().autoRefresh) return;
+  autoTimer=setInterval(()=>{
+    if(document.visibilityState==="visible") fetchQuotes("us", true);
+  }, 60000);
+}
+
 /* ---------- toast + modal ---------- */
 let toastTimer=null;
 function toast(msg){
@@ -1334,6 +1399,12 @@ function buyDialog(pre){
 }
 document.getElementById("fab").onclick=()=>buyDialog("");
 document.getElementById("btnAddLot").onclick=()=>buyDialog("");
+if(CAN_QUOTE){
+  ["btnQuote","btnQuote2"].forEach(id=>{
+    const b=document.getElementById(id);
+    if(b){ b.hidden=false; b.onclick=()=>fetchQuotes("all"); }
+  });
+}
 
 document.getElementById("holdings").addEventListener("click",e=>{
   const t=e.target.closest("[data-toggle],[data-sell],[data-del],[data-adddiv]");
@@ -1591,6 +1662,14 @@ document.getElementById("btnSettings").onclick=()=>{
     </div>
     <p class="hint">อัตราภาษีเป็นแค่ค่าเริ่มต้นตอนกรอกปันผล แก้ทับรายครั้งได้เสมอ</p>
     <div class="hr"></div>
+    <h4>ราคาอัตโนมัติ</h4>
+    <label class="f" style="flex-direction:row; align-items:center; gap:9px; text-transform:none; font-size:13.5px; color:var(--ink-2)">
+      <input type="checkbox" id="sAuto" style="width:auto" ${S().autoRefresh?"checked":""}>
+      อัปเดตราคาหุ้น US อัตโนมัติทุก 1 นาที ระหว่างเปิดหน้านี้ค้างไว้
+    </label>
+    <p class="hint">หุ้นไทยดึงให้อัตโนมัติวันละครั้งตอนเปิดแอป (ข้อมูลช้ากว่าตลาดจริงประมาณ 15 นาที)
+      ส่วนหุ้น US เป็นราคาสด กดปุ่ม “↻ อัปเดตราคา” เมื่อไหร่ก็ได้</p>
+    <div class="hr"></div>
     <h4>เกณฑ์เตือนการกระจุกตัว</h4>
     <div class="grid2">
       <label class="f">หุ้นตัวเดียวเกิน (%)<input type="number" step="any" min="1" max="100" value="${S().warnSym}" id="sWS"></label>
@@ -1604,7 +1683,8 @@ document.getElementById("btnSettings").onclick=()=>{
       S().taxTH=Math.max(0,g("#sTaxTH")||0); S().taxUS=Math.max(0,g("#sTaxUS")||0);
       S().warnSym=Math.min(100,Math.max(1,g("#sWS")||25));
       S().warnSec=Math.min(100,Math.max(1,g("#sWG")||40));
-      closeModal(); persist(); toast("บันทึกการตั้งค่าแล้ว");
+      const chk=body.querySelector("#sAuto"); if(chk) S().autoRefresh=chk.checked;
+      closeModal(); persist(); setAutoRefresh(); toast("บันทึกการตั้งค่าแล้ว");
     });
 };
 document.getElementById("btnData").onclick=async()=>{
@@ -1760,5 +1840,11 @@ try{
     document.getElementById("installTip").hidden=false;
 }catch(e){}
 render();
+if(CAN_QUOTE){
+  setAutoRefresh();
+  const last=state.lastQuote ? new Date(state.lastQuote) : null;
+  const stale = !last || !isFinite(last.getTime()) || last.toDateString()!==new Date().toDateString();
+  if(stale && !state.isSample) setTimeout(()=>fetchQuotes("all", true), 1200);
+}
 })();
 </script>
