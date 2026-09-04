@@ -2,10 +2,19 @@
 //   หุ้นไทย  (ลงท้าย .BK) → Yahoo Finance   ไม่ต้องใช้ key  ดีเลย์ประมาณ 15 นาที
 //   หุ้น US               → Finnhub         ใช้ FINNHUB_KEY  ราคาเรียลไทม์
 // GET /api/quote?symbols=PTT.BK,CPALL.BK,NVDA
+//
+// หมายเหตุ: ตัวที่ deploy อยู่บน Vercel มีคีย์ Finnhub ฝังไว้ในไฟล์นี้เป็นค่าสำรอง
+// เพราะ environment variable ยังตั้งไม่ติด — คีย์นั้นห้ามคอมมิตลง repo ที่เป็น public
+// ถ้าตั้ง FINNHUB_KEY ใน Vercel สำเร็จเมื่อไหร่ ระบบจะใช้ค่าจาก env ก่อนเสมอ
 
 const YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/";
 const FINNHUB = "https://finnhub.io/api/v1/quote";
-const iso = (sec) => new Date((sec > 0 ? sec * 1000 : Date.now())).toISOString();
+const iso = (sec) => new Date(sec > 0 ? sec * 1000 : Date.now()).toISOString();
+
+function readKey() {
+  const e = process.env;
+  return e.FINNHUB_KEY || e.FINNHUB_API_KEY || e.FINNHUB_TOKEN || "";
+}
 
 async function thai(sym) {
   const r = await fetch(`${YAHOO}${encodeURIComponent(sym)}?interval=1d&range=5d`, {
@@ -27,6 +36,7 @@ async function thai(sym) {
 async function us(sym, key) {
   if (!key) throw new Error("no_key");
   const r = await fetch(`${FINNHUB}?symbol=${encodeURIComponent(sym)}&token=${key}`);
+  if (r.status === 401 || r.status === 403) throw new Error("bad_key");
   if (r.status === 429) throw new Error("rate_limit");
   if (!r.ok) throw new Error("finnhub_" + r.status);
   const j = await r.json();
@@ -35,6 +45,7 @@ async function us(sym, key) {
 }
 
 module.exports = async (req, res) => {
+  const key = readKey();
   const raw = (req.query && req.query.symbols) || "";
   const symbols = String(raw)
     .split(",")
@@ -47,7 +58,6 @@ module.exports = async (req, res) => {
     return;
   }
 
-  const key = process.env.FINNHUB_KEY || "";
   const quotes = {};
   const errors = {};
 
