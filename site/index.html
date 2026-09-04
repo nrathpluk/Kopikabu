@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>สมุดต้นทุนหุ้น</title>
-<meta name="description" content="สมุดบันทึกต้นทุนหุ้นส่วนตัว — ต้นทุนเฉลี่ย กำไร/ขาดทุน ปันผล และจุดรับ">
+<title>Kopikabu — นั่งจิบกาแฟดูหุ้น</title>
+<meta name="description" content="Kopikabu — นั่งจิบกาแฟดูหุ้น บันทึกต้นทุน กำไร/ขาดทุน ปันผล และจุดรับ">
 <meta name="theme-color" content="#EDEFF3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="สมุดหุ้น">
+<meta name="apple-mobile-web-app-title" content="Kopikabu">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon.svg">
@@ -24,7 +24,7 @@ body{margin:0;background:#EDEFF3;color:#4B5361;
 </style>
 </head>
 <body>
-<div id="boot"><b>สมุดต้นทุนหุ้น</b>กำลังเปิด…</div>
+<div id="boot"><b>Kopikabu</b>กำลังชงกาแฟ…</div>
 <script>
 (function(){
   var SRC="https://qskjjobaflbpmqadmdqh.supabase.co/storage/v1/object/public/app/book/index.html";
@@ -33,7 +33,7 @@ body{margin:0;background:#EDEFF3;color:#4B5361;
   function show(html){ document.open(); document.write(html); document.close(); }
   function cached(){ try{ return localStorage.getItem(CK); }catch(e){ return null; } }
   function fail(msg){
-    boot.innerHTML="<b>สมุดต้นทุนหุ้น</b>"+msg+
+    boot.innerHTML="<b>Kopikabu</b>"+msg+
       "<br><button onclick=\"location.reload()\">ลองอีกครั้ง</button>";
   }
   var done=false;
@@ -46,7 +46,7 @@ body{margin:0;background:#EDEFF3;color:#4B5361;
     if(!r.ok) throw new Error(r.status);
     return r.text();
   }).then(function(html){
-    if(html.indexOf("สมุดต้นทุนหุ้น")<0) throw new Error("bad payload");
+    if(html.length<20000 || html.indexOf("<body")<0) throw new Error("bad payload");
     try{ localStorage.setItem(CK,html); }catch(e){}
     if(done) return;
     done=true; clearTimeout(timer); show(html);

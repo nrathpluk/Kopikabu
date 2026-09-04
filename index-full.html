@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="สมุดบันทึกต้นทุนหุ้นส่วนตัว — ต้นทุนเฉลี่ย กำไร/ขาดทุน ปันผล และจุดรับ">
+<meta name="description" content="Kopikabu — นั่งจิบกาแฟดูหุ้น บันทึกต้นทุน กำไร/ขาดทุน ปันผล และจุดรับ">
 <meta name="theme-color" content="#EDEFF3">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="สมุดหุ้น">
+<meta name="apple-mobile-web-app-title" content="Kopikabu">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E📈%3C/text%3E%3C/svg%3E">
 <style>body{margin:0;font:14px system-ui;background:#EDEFF3}img{max-width:100%}[hidden]{display:none!important}
 @media (prefers-color-scheme:dark){body{background:#12151A}}</style>
 </head>
 <body>
-<title>สมุดต้นทุนหุ้น</title>
+<title>Kopikabu</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
@@ -251,6 +251,9 @@ footer{color:var(--ink-3); font-size:12.5px; display:flex; gap:14px; flex-wrap:w
 .tabbar .brand{display:flex; align-items:center; gap:10px; padding:2px 10px 18px;
   font-family:var(--font-display); font-weight:600; font-size:15px; color:var(--ink); letter-spacing:-.01em}
 .tabbar .brand svg{width:30px; height:30px; flex:none}
+.tabbar .brand .bname{display:flex; flex-direction:column; line-height:1.2}
+.tabbar .brand em{font-family:var(--font-body); font-style:normal; font-weight:400;
+  font-size:11px; color:var(--ink-3); letter-spacing:0}
 .tabbar button{display:flex; align-items:center; gap:11px; text-align:left; border:0; background:transparent;
   color:var(--ink-2); font-family:var(--font-body); font-size:14px; padding:10px 12px; border-radius:9px; cursor:pointer}
 .tabbar button:hover{background:var(--surface-2); color:var(--ink)}
@@ -332,7 +335,7 @@ footer{color:var(--ink-3); font-size:12.5px; display:flex; gap:14px; flex-wrap:w
 <div class="wrap">
   <header class="page-head">
     <div>
-      <p class="eyebrow">สมุดต้นทุนหุ้น · <span id="lastSaved">—</span></p>
+      <p class="eyebrow">Kopikabu · <span id="lastSaved">—</span></p>
       <h1 id="pageTitle">ภาพรวม</h1>
     </div>
     <div class="head-right">
@@ -451,7 +454,7 @@ footer{color:var(--ink-3); font-size:12.5px; display:flex; gap:14px; flex-wrap:w
     <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="var(--accent)"></rect>
       <path d="M7 22 L13 15.5 L18 20 L25 10.5" fill="none" stroke="var(--on-accent)" stroke-width="2.4"
         stroke-linecap="round" stroke-linejoin="round"></path></svg>
-    <span>สมุดต้นทุนหุ้น</span>
+    <span class="bname">Kopikabu<em>นั่งจิบกาแฟดูหุ้น</em></span>
   </div>
   <button type="button" data-view="home" data-title="ภาพรวม" aria-current="true"><svg viewBox="0 0 20 20"><path d="M2.5 14.5l4.5-5.5 3.5 3.5 4.5-7"/><path d="M2.5 17.5h15"/></svg>ภาพรวม</button>
   <button type="button" data-view="port" data-title="พอร์ตหุ้น"><svg viewBox="0 0 20 20"><path d="M3 5.5h14M3 10h14M3 14.5h14"/></svg>พอร์ต</button>

@@ -1,7 +1,7 @@
 {
-  "name": "สมุดต้นทุนหุ้น",
-  "short_name": "สมุดหุ้น",
-  "description": "บันทึกต้นทุนหุ้น กำไร/ขาดทุน ปันผล และจุดรับ",
+  "name": "Kopikabu — นั่งจิบกาแฟดูหุ้น",
+  "short_name": "Kopikabu",
+  "description": "นั่งจิบกาแฟดูหุ้น — บันทึกต้นทุน กำไร/ขาดทุน ปันผล และจุดรับ",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
