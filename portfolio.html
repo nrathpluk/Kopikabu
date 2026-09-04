@@ -437,9 +437,14 @@ footer{color:var(--ink-3); font-size:12.5px; display:flex; gap:14px; flex-wrap:w
 <button class="fab" id="fab" type="button" aria-label="เพิ่มรายการซื้อ">＋</button>
 <nav class="tabbar" id="tabbar" aria-label="เมนูหลัก">
   <div class="brand" aria-hidden="true">
-    <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="var(--accent)"></rect>
-      <path d="M7 22 L13 15.5 L18 20 L25 10.5" fill="none" stroke="var(--on-accent)" stroke-width="2.4"
-        stroke-linecap="round" stroke-linejoin="round"></path></svg>
+    <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="var(--accent)"></rect>
+      <g transform="translate(32,32) scale(0.82) translate(-29,-29)" fill="none" stroke="var(--on-accent)"
+         stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13 26 L23 15 L31 21 L45 6"></path>
+        <circle cx="45" cy="6" r="3.2" fill="var(--on-accent)" stroke="none"></circle>
+        <path d="M13 34 H41 V40 A14 14 0 0 1 13 40 Z"></path>
+        <path d="M41 37 C49 37 49 48 41 48"></path>
+      </g></svg>
     <span class="bname">Kopikabu<em>นั่งจิบกาแฟดูหุ้น</em></span>
   </div>
   <button type="button" data-view="home" data-title="ภาพรวม" aria-current="true"><svg viewBox="0 0 20 20"><path d="M2.5 14.5l4.5-5.5 3.5 3.5 4.5-7"/><path d="M2.5 17.5h15"/></svg>ภาพรวม</button>

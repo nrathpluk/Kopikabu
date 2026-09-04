@@ -17,6 +17,7 @@ body{margin:0;background:#EDEFF3;color:#4B5361;
   font:15px 'IBM Plex Sans Thai',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
 @media (prefers-color-scheme:dark){body{background:#12151A;color:#A8B1BE}}
 #boot{padding:64px 24px;text-align:center;line-height:1.6}
+#boot svg{display:block;margin:0 auto 14px}
 #boot b{display:block;font-size:17px;color:#1D5A72;margin-bottom:6px}
 @media (prefers-color-scheme:dark){#boot b{color:#5BAECB}}
 #boot button{margin-top:14px;font:inherit;font-size:14px;padding:9px 16px;border-radius:8px;
@@ -24,7 +25,9 @@ body{margin:0;background:#EDEFF3;color:#4B5361;
 </style>
 </head>
 <body>
-<div id="boot"><b>Kopikabu</b>กำลังชงกาแฟ…</div>
+<div id="boot">
+<svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1D5A72"/><g transform="translate(32,32) scale(0.82) translate(-29,-29)" fill="none" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 26 L23 15 L31 21 L45 6"/><circle cx="45" cy="6" r="3.2" fill="#FFFFFF" stroke="none"/><path d="M13 34 H41 V40 A14 14 0 0 1 13 40 Z"/><path d="M41 37 C49 37 49 48 41 48"/></g></svg>
+<b>Kopikabu</b>กำลังชงกาแฟ…</div>
 <script>
 (function(){
   var SRC="https://qskjjobaflbpmqadmdqh.supabase.co/storage/v1/object/public/app/book/index.html";

@@ -4,6 +4,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const body = readFileSync("portfolio.html", "utf8");
 
+// ฝังโลโก้เดียวกับที่เว็บใช้เป็น favicon (data URI) ไฟล์จึงเปิดเดี่ยวๆ ได้
+const iconUri = "data:image/svg+xml," + encodeURIComponent(
+  readFileSync("site/icon.svg", "utf8").replace(/\n\s*/g, " ").trim()
+);
+
 const doc = `<!doctype html>
 <html lang="th">
 <head>
@@ -13,7 +18,8 @@ const doc = `<!doctype html>
 <meta name="theme-color" content="#EDEFF3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Kopikabu">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E📈%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="${iconUri}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="${iconUri}">
 <style>body{margin:0;font:14px system-ui;background:#EDEFF3}img{max-width:100%}[hidden]{display:none!important}
 @media (prefers-color-scheme:dark){body{background:#12151A}}</style>
 </head>
