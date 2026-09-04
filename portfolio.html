@@ -224,6 +224,14 @@ input.px:hover{border-color:var(--line-2)}
 .modal p.hint{font-size:12.5px; color:var(--ink-3); margin:6px 0 0}
 .modal h4{font-family:var(--font-display); font-size:13px; margin:0 0 10px; color:var(--ink-2)}
 .hr{height:1px; background:var(--line); margin:18px 0}
+.lvrow{display:flex; justify-content:space-between; align-items:center; gap:10px 14px; flex-wrap:wrap;
+  padding:11px 0; border-top:1px solid var(--line)}
+.lvrow .lvval{font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:15.5px; font-weight:500}
+.lvrow .why{display:block; color:var(--ink-3); font-size:12px; margin-top:2px}
+.lvacts{display:flex; gap:5px; flex-wrap:wrap}
+.lvnow{display:flex; align-items:center; gap:10px; padding:9px 0; font-size:12.5px; color:var(--accent);
+  border-top:1px dashed var(--accent); border-bottom:1px dashed var(--accent); margin:2px 0}
+.lvnow b{font-family:var(--font-mono); font-weight:600}
 
 .toast{position:fixed; left:50%; bottom:26px; transform:translateX(-50%); background:var(--ink); color:var(--ground);
   padding:10px 16px; border-radius:8px; font-size:13.5px; box-shadow:var(--shadow); z-index:80}
@@ -1061,6 +1069,7 @@ function lotsHTML(g){
       <label style="display:flex;align-items:center;gap:8px">กลุ่มอุตสาหกรรม
         <input list="sectorList" value="${esc(state.sectors[g.sym]||"")}" placeholder="เช่น พลังงาน"
           data-sector="${esc(g.sym)}"></label>
+      ${CAN_QUOTE?`<button class="btn mini ghost" type="button" data-levels="${esc(g.sym)}">เสนอระดับจากกราฟ</button>`:""}
       <button class="btn mini ghost" type="button" data-adddiv="${esc(g.sym)}">＋ ปันผลของ ${esc(g.sym)}</button>
     </div></div>`;
 }
@@ -1290,6 +1299,60 @@ async function fetchQuotes(scope, quiet){
     btns.forEach(b=>{ b.disabled=false; b.textContent="↻ อัปเดตราคา"; });
   }
 }
+const AP_LABEL={buy:"จุดรับ", buy2:"จุดรับ 2", sell:"เป้าขาย", stop:"จุดตัดขาดทุน"};
+async function levelsDialog(sym){
+  const ccy=ccyOf(sym);
+  openModal("ระดับราคาของ "+sym, `<p class="hint" id="lvLoad">กำลังคำนวณจากราคาย้อนหลัง…</p><div id="lvList"></div>`);
+  const host=document.getElementById("modalHost");
+  const load=host.querySelector("#lvLoad"), box=host.querySelector("#lvList");
+  let j;
+  try{
+    const r=await fetch("/api/levels?symbol="+encodeURIComponent(apiSym(sym,ccy)));
+    j=await r.json();
+  }catch(e){ if(load) load.textContent="ดึงข้อมูลย้อนหลังไม่ได้ ลองใหม่อีกครั้ง"; return; }
+  if(!host.querySelector("#lvList")) return;
+  if(!j.levels||!j.levels.length){
+    load.textContent = j.error==="not_enough_history"
+      ? "ข้อมูลย้อนหลังของตัวนี้ไม่พอคำนวณ (ต้องมีอย่างน้อย 30 วัน)"
+      : "ไม่พบข้อมูลย้อนหลังของ "+sym+" — ชื่อหุ้นอาจไม่ตรงกับที่ Yahoo ใช้";
+    return;
+  }
+  load.innerHTML = `คำนวณจากราคาย้อนหลัง ${j.bars} วันทำการ · ราคาปัจจุบัน
+    <b class="num">${cs(ccy)}${money(j.price)}</b><br>
+    เป็นการคำนวณเชิงกลตามสูตรมาตรฐานจากราคาในอดีต <b>ไม่ใช่คำแนะนำให้ซื้อขาย</b> —
+    เลือกอันที่คุณเห็นด้วยไปตั้งเป็นจุดของคุณเอง`;
+  let crossed=false;
+  box.innerHTML = j.levels.map(l=>{
+    let head="";
+    if(!crossed && l.kind==="support"){
+      crossed=true;
+      head=`<div class="lvnow">ราคาตอนนี้ <b>${cs(ccy)}${money(j.price)}</b></div>`;
+    }
+    const acts = l.kind==="support"
+      ? ["buy","buy2","stop"] : ["sell"];
+    // ระดับหนึ่งอาจมาจากหลายสูตร เอาจุดที่เคยเด้งขึ้นก่อนเพราะบอกอะไรได้มากกว่า
+    const notes=String(l.label).split(" · ")
+      .sort((x,y)=>(y.indexOf("จุดที่เคย")===0?1:0)-(x.indexOf("จุดที่เคย")===0?1:0));
+    const why=notes.slice(0,2).join(" · ")+(notes.length>2?" · และอีก "+(notes.length-2)+" สูตร":"");
+    return head+`<div class="lvrow">
+      <div><span class="lvval">${cs(ccy)}${money(l.value)}</span>
+        <span class="pill ${l.dist>0?"down":"up"}">${signed(l.dist,1)}%</span>
+        <span class="why">${esc(why)}</span></div>
+      <div class="lvacts">${acts.map(k=>
+        `<button class="btn mini ghost" type="button" data-ap="${k}" data-v="${l.value}"
+          data-lb="${AP_LABEL[k]}">${AP_LABEL[k]}</button>`).join("")}</div>
+    </div>`;
+  }).join("");
+  box.addEventListener("click", e=>{
+    const b2=e.target.closest("[data-ap]"); if(!b2) return;
+    const field=b2.dataset.ap, v=+(+b2.dataset.v).toFixed(4);
+    setTarget(sym, field, v);
+    persist();
+    box.querySelectorAll('[data-ap="'+field+'"]').forEach(x=>{ x.textContent=x.dataset.lb; });
+    b2.textContent="✓ ตั้งแล้ว";
+    toast("ตั้ง"+AP_LABEL[field]+"ของ "+sym+" ที่ "+money(v));
+  });
+}
 function setAutoRefresh(){
   clearInterval(autoTimer); autoTimer=null;
   if(!CAN_QUOTE||!S().autoRefresh) return;
@@ -1407,7 +1470,7 @@ if(CAN_QUOTE){
 }
 
 document.getElementById("holdings").addEventListener("click",e=>{
-  const t=e.target.closest("[data-toggle],[data-sell],[data-del],[data-adddiv]");
+  const t=e.target.closest("[data-toggle],[data-sell],[data-del],[data-adddiv],[data-levels]");
   if(!t){
     const row=e.target.closest(".trow.grp");
     if(row&&!e.target.closest("input")) toggle(row.dataset.sym);
@@ -1417,6 +1480,7 @@ document.getElementById("holdings").addEventListener("click",e=>{
   if(t.dataset.sell) return sellDialog(t.dataset.sell);
   if(t.dataset.del) return delLot(t.dataset.del);
   if(t.dataset.adddiv) return divDialog(t.dataset.adddiv);
+  if(t.dataset.levels) return levelsDialog(t.dataset.levels);
 });
 document.getElementById("closed").addEventListener("click",e=>{
   const t=e.target.closest("[data-del]"); if(t) delLot(t.dataset.del);
@@ -1482,7 +1546,9 @@ function targetDialog(sym){
       <label class="f">จุดตัดขาดทุน<input type="number" step="any" min="0" class="num" id="tStop" value="${t.stop||""}"></label>
     </div>
     <p class="hint">ราคาล่าสุดที่กรอกไว้คือ ${cs(ccy)}${money(p)} — เว้นว่างช่องไหนไว้ก็ได้ถ้าไม่ใช้
-      ตัวเลขทั้งหมดเป็นระดับที่คุณกำหนดเอง</p>`,
+      ตัวเลขทั้งหมดเป็นระดับที่คุณกำหนดเอง</p>
+    ${CAN_QUOTE?`<div class="hr"></div>
+      <button class="btn mini ghost" type="button" id="tSuggest">ดูระดับที่คำนวณจากกราฟย้อนหลัง</button>`:""}`,
     body=>{
       ["buy","buy2","sell","stop"].forEach(f=>{
         const el=body.querySelector("#t"+f.charAt(0).toUpperCase()+f.slice(1));
@@ -1490,6 +1556,8 @@ function targetDialog(sym){
       });
       closeModal(); persist(); toast("ตั้งจุดของ "+sym+" แล้ว");
     });
+  const sg=document.getElementById("tSuggest");
+  if(sg) sg.onclick=()=>levelsDialog(sym);
 }
 document.getElementById("btnAddWatch").onclick=()=>{
   openModal("เฝ้าดูหุ้นที่ยังไม่ได้ซื้อ", `
