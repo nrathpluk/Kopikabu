@@ -473,9 +473,9 @@ footer{color:var(--ink-3); font-size:12.5px; display:flex; gap:14px; flex-wrap:w
 "use strict";
 const KEY="stock-cost-book-v1", TIPKEY="scb-tip-seen", TABKEY="scb-tab", DOC="portfolio/main", DAY=86400000;
 const SUPA={url:"https://ssrfxqpdkmjvxoebmgzi.supabase.co",
-            key:"sb_publishable_bkE2mK3Ljaawju-3bVYQRg_M7KFuvfN",
-            table:"stock_portfolios",
-            lib:"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"};
+            key:"sb_publishable_bkE2mK3Ljaawju-3bVYQRg_M7KFuvfN"};
+const SYNCKEY="kopikabu-sync-key", QRLIB="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js",
+      QRSRI="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k";
 const CCY={THB:{s:"฿"}, USD:{s:"$"}};
 const SECTORS=["พลังงาน","ปิโตรเคมี","ธนาคาร","เงินทุนและหลักทรัพย์","ประกันภัย","พาณิชย์","อาหารและเครื่องดื่ม",
   "การแพทย์","ขนส่งและโลจิสติกส์","เทคโนโลยีสารสนเทศ","อสังหาริมทรัพย์","วัสดุก่อสร้าง","ชิ้นส่วนอิเล็กทรอนิกส์",
@@ -608,7 +608,7 @@ catch(e){ state=sampleState(); }
 
 const expanded=new Set();
 let dbDoc=null, saveTimer=null, adopting=false;
-let mode="local", sb=null, sbUser=null, sbChan=null;
+let mode="local", syncKey="", pulling=false;
 
 /* ---------- persistence ---------- */
 function saveLocal(){ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} }
@@ -625,19 +625,20 @@ function pushRemote(now){
         .then(()=>setChip("on","ซิงก์แล้ว"))
         .catch(err=>setChip("","ซิงก์ไม่สำเร็จ ("+((err&&err.code)||"error")+")"));
     },500);
-  }else if(mode==="cloud"&&sb&&sbUser){
+  }else if(mode==="cloud"){
     setChip("saving","กำลังซิงก์…");
     clearTimeout(saveTimer);
-    const go=()=>sb.from(SUPA.table)
-      .upsert({user_id:sbUser.id, data:JSON.parse(JSON.stringify(state)), updated_at:state.updatedAt})
-      .then(r=>{ if(r.error) setChip("","ซิงก์ไม่สำเร็จ — ข้อมูลยังอยู่ในเครื่อง");
-                 else setChip("on","ซิงก์แล้ว · "+shortMail()); });
-    if(now) go(); else saveTimer=setTimeout(go,600);
+    const go=async()=>{
+      saveTimer=null;
+      try{
+        const newer=await rpc("sync_push",{p_key:syncKey, p_data:state});
+        if(newer) adopt(normalize(newer));     // เครื่องอื่นแก้ไว้ใหม่กว่า
+        setChip("on","ซิงก์แล้ว");
+      }catch(e){ syncFailed(e); }
+    };
+    if(now) return go();
+    saveTimer=setTimeout(go,600);
   }
-}
-function shortMail(){
-  const m=(sbUser&&sbUser.email)||"";
-  return m.length>22 ? m.slice(0,20)+"…" : m;
 }
 function setChip(cls,text){
   const el=document.getElementById("syncChip");
@@ -1873,86 +1874,132 @@ async function initArtifact(){
     ()=>setChip("","ซิงก์หลุด — ข้อมูลยังเก็บในเครื่องนี้"));
   return true;
 }
-function loadScript(src){
+function loadScript(src,sri){
   return new Promise((res,rej)=>{
-    const el=document.createElement("script"); el.src=src; el.onload=res; el.onerror=rej;
+    const el=document.createElement("script"); el.src=src;
+    if(sri){ el.integrity=sri; el.crossOrigin="anonymous"; } el.onload=res; el.onerror=rej;
     document.head.appendChild(el);
   });
 }
-async function initCloud(){
-  if(!SUPA.url) return;
-  setChip("","กำลังเชื่อมต่อ…");
-  await loadScript(SUPA.lib);
-  sb=window.supabase.createClient(SUPA.url,SUPA.key,
-    {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}});
-  const {data}=await sb.auth.getSession();
-  await applySession(data?data.session:null);
-  sb.auth.onAuthStateChange((_e,ses)=>applySession(ses));
+/* ซิงก์ด้วยลิงก์ส่วนตัว: คีย์อยู่หลังเครื่องหมาย # จึงไม่ถูกส่งไปที่เซิร์ฟเวอร์ตอนเปิดหน้า */
+async function rpc(fn,args){
+  const r=await fetch(SUPA.url+"/rest/v1/rpc/"+fn,{method:"POST",
+    headers:{apikey:SUPA.key,"content-type":"application/json"}, body:JSON.stringify(args)});
+  const j=await r.json().catch(()=>null);
+  if(!r.ok){ const e=new Error((j&&j.message)||("http "+r.status)); e.badKey=!!(j&&j.message==="bad_key"); throw e; }
+  return j;
 }
-async function applySession(session){
-  sbUser=session?session.user:null;
-  if(sbChan){ try{ sb.removeChannel(sbChan); }catch(e){} sbChan=null; }
-  if(!sbUser){ mode="local"; setChip("","ยังไม่ได้เข้าใช้ — เก็บในเครื่องนี้"); return; }
-  mode="cloud";
-  setChip("on","ซิงก์แล้ว · "+shortMail());
-  await pullCloud();
-  sbChan=sb.channel("pf-"+sbUser.id)
-    .on("postgres_changes",{event:"*",schema:"public",table:SUPA.table,filter:"user_id=eq."+sbUser.id},
-      pl=>{ if(pl.new&&pl.new.data&&!adopting) adopt(normalize(pl.new.data)); })
-    .subscribe();
-  if(history.replaceState&&location.hash) history.replaceState(null,"",location.pathname+location.search);
+function syncFailed(e){
+  if(e&&e.badKey){ mode="local"; setChip("","ลิงก์ซิงก์ใช้ไม่ได้แล้ว"); }
+  else setChip("","ยังไม่ได้ซิงก์ — เก็บในเครื่องไว้ก่อน");
 }
+const syncLink=()=>location.origin+"/#sync="+syncKey;
+function keyFrom(text){ const m=String(text||"").match(/(?:#sync=|^\s*)([A-Za-z0-9_-]{40,100})\s*$/); return m?m[1]:""; }
 async function pullCloud(){
-  const r=await sb.from(SUPA.table).select("data").eq("user_id",sbUser.id).maybeSingle();
-  if(r.error){ setChip("","อ่านข้อมูลจากคลาวด์ไม่ได้ — ใช้ของในเครื่องไปก่อน"); return; }
-  if(r.data&&r.data.data&&Array.isArray(r.data.data.lots)){
-    if(!adopt(normalize(r.data.data))) pushRemote(true);
-  }else if(!state.isSample) pushRemote(true);
+  if(mode!=="cloud"||pulling||saveTimer) return;
+  pulling=true;
+  try{
+    const remote=normalize(await rpc("sync_pull",{p_key:syncKey}));
+    if(!adopt(remote)&&new Date(state.updatedAt)>new Date(remote.updatedAt)) await pushRemote(true);
+    else setChip("on","ซิงก์แล้ว");
+  }catch(e){ syncFailed(e); }
+  finally{ pulling=false; }
+}
+/* จับคู่เครื่องนี้ครั้งแรก ถ้าทั้งสองฝั่งมีข้อมูลของตัวเอง ให้เจ้าของเลือก ไม่ทับให้เงียบๆ */
+async function pairDevice(key){
+  setChip("","กำลังเชื่อมต่อ…");
+  let remote;
+  try{ remote=normalize(await rpc("sync_pull",{p_key:key})); }
+  catch(e){
+    setChip("","เก็บในเครื่องนี้");
+    toast(e.badKey?"ลิงก์นี้ใช้ไม่ได้ ลองคัดลอกใหม่อีกครั้ง":"เชื่อมต่อไม่ได้ เช็กอินเทอร์เน็ตแล้วเปิดลิงก์อีกครั้ง");
+    return false;
+  }
+  const start=useRemote=>{
+    syncKey=key; try{ localStorage.setItem(SYNCKEY,key); }catch(e){}
+    mode="cloud";
+    if(useRemote){ state=remote; saveLocal(); render(); setChip("on","ซิงก์แล้ว"); }
+    else persist();
+    toast("เครื่องนี้ซิงก์แล้ว ครั้งต่อไปเปิดเว็บได้เลย");
+  };
+  const mine=!state.isSample&&(state.lots.length||state.watch.length||state.dividends.length||state.cash.length);
+  if(!mine||JSON.stringify([state.lots,state.watch,state.dividends,state.cash])===
+            JSON.stringify([remote.lots,remote.watch,remote.dividends,remote.cash])){ start(true); return true; }
+  const info=s2=>openCount(s2)+" · แก้ล่าสุด "+thDate(String(s2.updatedAt).slice(0,10));
+  openModal("เครื่องนี้มีข้อมูลอยู่แล้ว ใช้ชุดไหน",`
+    <p>ข้อมูลสองที่ไม่เหมือนกัน เลือกชุดที่จะเก็บไว้ อีกชุดจะถูกแทนที่</p>
+    <div style="display:flex;flex-direction:column;gap:9px;margin-top:14px">
+      <button class="btn" type="button" id="useCloud">ใช้ชุดบนคลาวด์ (${esc(info(remote))})</button>
+      <button class="btn ghost" type="button" id="useMine">ใช้ชุดในเครื่องนี้ (${esc(info(state))})</button>
+    </div>
+    <p class="hint">ถ้าไม่แน่ใจ กดปิดก่อน แล้วใช้ปุ่ม “สำรอง” เก็บชุดในเครื่องนี้ไว้</p>`);
+  setChip("","รอเลือกข้อมูล");
+  document.getElementById("useCloud").onclick=()=>{ closeModal(); start(true); };
+  document.getElementById("useMine").onclick=()=>{ closeModal(); start(false); };
+  return true;
+}
+function openCount(s2){ return "ซื้อ "+s2.lots.length+" รายการ, เฝ้าดู "+s2.watch.length+" ตัว"; }
+async function initCloud(){
+  const fromLink=keyFrom(location.hash);
+  if(fromLink) history.replaceState(null,"",location.pathname+location.search);   // ไม่ให้คีย์ค้างในแถบที่อยู่
+  try{ syncKey=localStorage.getItem(SYNCKEY)||""; }catch(e){}
+  if(fromLink&&fromLink!==syncKey) await pairDevice(fromLink);
+  else if(syncKey){ mode="cloud"; setChip("","กำลังซิงก์…"); await pullCloud(); }
+  else setChip("","เก็บในเครื่องนี้");
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") pullCloud(); });
+  window.addEventListener("online",pullCloud);
+  window.addEventListener("hashchange",()=>{
+    const k=keyFrom(location.hash); if(!k) return;
+    history.replaceState(null,"",location.pathname+location.search);
+    if(k!==syncKey) pairDevice(k);
+  });
+  setInterval(()=>{ if(document.visibilityState==="visible"&&!document.querySelector(".modal")
+    &&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||"")) pullCloud(); },30000);
 }
 function accountDialog(){
   if(mode==="artifact"){
     openModal("การซิงก์ข้อมูล",
       `<p>หน้านี้เปิดผ่านบัญชี Claude ของคุณ ข้อมูลถูกเก็บและซิงก์ให้อัตโนมัติ
-        เปิดจากเครื่องไหนที่ล็อกอินบัญชีเดียวกันก็เห็นข้อมูลเดิม</p>
-       <p class="hint">ถ้าใช้เว็บเวอร์ชันของตัวเอง จะเข้าใช้ด้วยอีเมลแทน</p>`);
+        เปิดจากเครื่องไหนที่ล็อกอินบัญชีเดียวกันก็เห็นข้อมูลเดิม</p>`);
     return;
   }
-  if(!sb){
-    openModal("การซิงก์ข้อมูล",
-      `<p>ตอนนี้ข้อมูลเก็บอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น</p>
-       <p class="hint">ใช้ปุ่ม “สำรอง” เพื่อคัดลอกข้อมูลไปเครื่องอื่นได้</p>`);
-    return;
-  }
-  if(sbUser){
-    openModal("บัญชีของคุณ",
-      `<p>เข้าใช้ด้วย <b>${esc(sbUser.email||"")}</b></p>
-       <p class="hint">ข้อมูลพอร์ตถูกซิงก์ขึ้นคลาวด์ เห็นได้เฉพาะบัญชีนี้เท่านั้น
-         เปิดจากมือถือหรือคอมเครื่องอื่นก็ล็อกอินอีเมลเดิมได้เลย</p>
-       <div class="hr"></div>
-       <button class="btn ghost" type="button" id="aOut">ออกจากระบบเครื่องนี้</button>
-       <p class="hint">ออกจากระบบแล้วข้อมูลบนคลาวด์ยังอยู่ ส่วนสำเนาในเครื่องนี้จะยังอยู่เหมือนเดิม</p>`);
-    document.getElementById("aOut").onclick=async()=>{
-      await sb.auth.signOut(); closeModal(); toast("ออกจากระบบแล้ว");
+  if(mode==="cloud"){
+    openModal("ใช้กับเครื่องอื่น",`
+      <p>เปิดลิงก์ส่วนตัวนี้บนอีกเครื่องแค่ครั้งเดียว พอร์ตจะตรงกันตลอด ไม่ต้องล็อกอิน</p>
+      <div id="qrBox" style="width:200px;margin:16px auto;background:#fff;padding:12px;border-radius:10px" hidden></div>
+      <p class="hint" style="text-align:center">ใช้กล้องมือถือสแกน หรือ</p>
+      <div style="display:flex;justify-content:center;margin-top:8px">
+        <button class="btn" type="button" id="aCopy">คัดลอกลิงก์ส่วนตัว</button></div>
+      <p class="hint">ใครมีลิงก์นี้จะเห็นและแก้พอร์ตได้ อย่าส่งให้คนอื่น
+        ถ้าติดตั้งเป็นแอปบน iPhone ให้เปิดแอป กดป้ายสถานะ แล้ววางลิงก์นี้ในแอปอีกครั้ง</p>
+      <div class="hr"></div>
+      <button class="btn ghost" type="button" id="aOff">เลิกซิงก์เครื่องนี้</button>
+      <p class="hint">ข้อมูลบนคลาวด์และในเครื่องนี้ยังอยู่ครบ</p>`);
+    document.getElementById("aCopy").onclick=()=>{
+      (navigator.clipboard?navigator.clipboard.writeText(syncLink()):Promise.reject())
+        .then(()=>toast("คัดลอกลิงก์แล้ว"),()=>window.prompt("คัดลอกลิงก์นี้",syncLink()));
     };
+    document.getElementById("aOff").onclick=()=>{
+      try{ localStorage.removeItem(SYNCKEY); }catch(e){}
+      syncKey=""; mode="local"; setChip("","เก็บในเครื่องนี้"); closeModal(); toast("เลิกซิงก์เครื่องนี้แล้ว");
+    };
+    (window.qrcode?Promise.resolve():loadScript(QRLIB,QRSRI)).then(()=>{
+      const box=document.getElementById("qrBox"); if(!box||!syncKey) return;
+      const q=window.qrcode(0,"M"); q.addData(syncLink()); q.make();
+      box.innerHTML=q.createSvgTag({scalable:true,margin:0}); box.hidden=false;
+    }).catch(()=>{});
     return;
   }
-  openModal("เข้าใช้เพื่อซิงก์ข้ามเครื่อง", `
-    <label class="f">อีเมลของคุณ<input type="email" id="aMail" placeholder="you@example.com" autocomplete="email"></label>
-    <p class="hint">กดส่งแล้วจะได้อีเมลที่มีลิงก์เข้าใช้ กดลิงก์จากเครื่องไหน เครื่องนั้นก็เห็นพอร์ตเดียวกัน
-      ไม่ต้องตั้งรหัสผ่าน</p>
-    <div class="hr"></div>
-    <p class="hint">ไม่อยากล็อกอินก็ใช้ต่อได้เลย ข้อมูลจะเก็บในเบราว์เซอร์เครื่องนี้อย่างเดียว</p>`,
+  openModal("ซิงก์กับเครื่องอื่น",`
+    <p>ตอนนี้ข้อมูลอยู่ในเบราว์เซอร์นี้อย่างเดียว</p>
+    <label class="f" style="margin-top:14px">วางลิงก์ส่วนตัวจากเครื่องที่ซิงก์อยู่แล้ว
+      <input id="aLink" placeholder="https://…/#sync=…" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <p class="hint">หาลิงก์ได้จากเครื่องที่ซิงก์แล้ว โดยกดป้าย “ซิงก์แล้ว” ที่หัวหน้าเว็บ</p>`,
     body=>{
-      const mail=body.querySelector("#aMail").value.trim();
-      if(!/.+@.+\..+/.test(mail)){ toast("ใส่อีเมลให้ถูกต้องก่อนนะ"); return; }
-      const btn=document.querySelector("[data-ok]");
-      btn.disabled=true; btn.textContent="กำลังส่ง…";
-      sb.auth.signInWithOtp({email:mail, options:{emailRedirectTo:location.origin+location.pathname}})
-        .then(r=>{
-          if(r.error){ btn.disabled=false; btn.textContent="ส่งลิงก์เข้าใช้"; toast("ส่งไม่สำเร็จ: "+r.error.message); return; }
-          closeModal(); toast("ส่งลิงก์ไปที่ "+mail+" แล้ว — เปิดอีเมลแล้วกดลิงก์ได้เลย");
-        });
-    },"ส่งลิงก์เข้าใช้");
+      const key=keyFrom(body.querySelector("#aLink").value);
+      if(!key){ toast("ลิงก์ไม่ครบ ลองคัดลอกใหม่ทั้งลิงก์"); return; }
+      closeModal(); pairDevice(key);
+    },"เริ่มซิงก์");
 }
 document.getElementById("syncChip").onclick=accountDialog;
 (async function(){
