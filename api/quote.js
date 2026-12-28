@@ -1,11 +1,7 @@
 // พร็อกซีดึงราคาหุ้น — ทำงานฝั่งเซิร์ฟเวอร์เพื่อไม่ให้ API key หลุดไปหน้าเว็บ
-//   หุ้นไทย  (ลงท้าย .BK) → Yahoo Finance   ไม่ต้องใช้ key  ดีเลย์ประมาณ 15 นาที
-//   หุ้น US               → Finnhub         ใช้ FINNHUB_KEY  ราคาเรียลไทม์
+//   หุ้นไทย (ลงท้าย .BK) → Yahoo Finance  ไม่ต้องใช้ key  ช้าราว 15 นาที
+//   หุ้น US → Finnhub ถ้าตั้ง FINNHUB_KEY ใน Vercel ไว้ ไม่มี key หรือดึงไม่สำเร็จ → Yahoo Finance
 // GET /api/quote?symbols=PTT.BK,CPALL.BK,NVDA
-//
-// หมายเหตุ: ตัวที่ deploy อยู่บน Vercel มีคีย์ Finnhub ฝังไว้ในไฟล์นี้เป็นค่าสำรอง
-// เพราะ environment variable ยังตั้งไม่ติด — คีย์นั้นห้ามคอมมิตลง repo ที่เป็น public
-// ถ้าตั้ง FINNHUB_KEY ใน Vercel สำเร็จเมื่อไหร่ ระบบจะใช้ค่าจาก env ก่อนเสมอ
 
 const YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/";
 const FINNHUB = "https://finnhub.io/api/v1/quote";
@@ -16,7 +12,7 @@ function readKey() {
   return e.FINNHUB_KEY || e.FINNHUB_API_KEY || e.FINNHUB_TOKEN || "";
 }
 
-async function thai(sym) {
+async function yahoo(sym, src) {
   const r = await fetch(`${YAHOO}${encodeURIComponent(sym)}?interval=1d&range=5d`, {
     headers: { "user-agent": "Mozilla/5.0", accept: "application/json" },
   });
@@ -28,12 +24,12 @@ async function thai(sym) {
     price: m.regularMarketPrice,
     prev: m.chartPreviousClose || m.previousClose || null,
     at: iso(m.regularMarketTime),
-    ccy: m.currency || "THB",
-    src: "yahoo",
+    ccy: m.currency || (src === "yahoo" ? "THB" : "USD"),
+    src,
   };
 }
 
-async function us(sym, key) {
+async function finnhub(sym, key) {
   if (!key) throw new Error("no_key");
   const r = await fetch(`${FINNHUB}?symbol=${encodeURIComponent(sym)}&token=${key}`);
   if (r.status === 401 || r.status === 403) throw new Error("bad_key");
@@ -42,6 +38,13 @@ async function us(sym, key) {
   const j = await r.json();
   if (!(j.c > 0)) throw new Error("no_price");
   return { price: j.c, prev: j.pc || null, at: iso(j.t), ccy: "USD", src: "finnhub" };
+}
+
+async function us(sym, key) {
+  if (key) {
+    try { return await finnhub(sym, key); } catch (e) { /* ใช้ Yahoo แทน */ }
+  }
+  return yahoo(sym.replace(/\./g, "-"), "yahoo-us");
 }
 
 module.exports = async (req, res) => {
@@ -64,7 +67,7 @@ module.exports = async (req, res) => {
   await Promise.all(
     symbols.map(async (sym) => {
       try {
-        quotes[sym] = sym.endsWith(".BK") ? await thai(sym) : await us(sym, key);
+        quotes[sym] = sym.endsWith(".BK") ? await yahoo(sym, "yahoo") : await us(sym, key);
       } catch (e) {
         errors[sym] = String((e && e.message) || e);
       }

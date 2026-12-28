@@ -34,7 +34,7 @@
 
 **ราคาอัตโนมัติ**
 - หุ้นไทยดึงจาก Yahoo Finance (`.BK`) — วันละครั้งตอนเปิดแอป ช้ากว่าตลาดจริงประมาณ 15 นาที
-- หุ้น US ดึงจาก Finnhub — ราคาเรียลไทม์ กดปุ่ม "↻ อัปเดตราคา" หรือเปิดโหมดอัปเดตทุก 1 นาทีในหน้าตั้งค่า
+- หุ้น US ดึงจาก Finnhub (ถ้าตั้ง key ไว้) หรือ Yahoo Finance กดปุ่ม "↻ อัปเดตราคา" หรือเปิดโหมดอัปเดตทุก 1 นาทีในหน้าตั้งค่า
 - ทุกคำขอผ่าน `api/quote.js` บน Vercel เพื่อไม่ให้ API key หลุดไปฝั่งเบราว์เซอร์
 - ราคาที่กรอกเองยังใช้ได้เสมอ ตัวไหนดึงไม่ได้ก็ไม่ถูกทับ
 
@@ -54,25 +54,22 @@
 | ไฟล์ | คืออะไร |
 |---|---|
 | `portfolio.html` | **ซอร์สหลัก** — HTML + CSS + JS ในไฟล์เดียว ไม่มี build step ไม่มี dependency |
-| `build.mjs` | สร้าง `index-full.html` (เอกสารเต็มพร้อม `<head>`) จากซอร์สหลัก |
-| `index-full.html` | ผลลัพธ์ที่เอาไป deploy จริง |
-| `site/` | หน้าเว็บบน Vercel — loader + service worker + manifest + ไอคอน |
-| `api/quote.js` | Serverless function ดึงราคาหุ้น (Yahoo สำหรับไทย · Finnhub สำหรับ US) |
+| `build.mjs` | สร้าง `site/index.html` (หน้าเว็บจริง) จากซอร์สหลัก — Vercel รันให้เองตอน deploy |
+| `vercel.json` | บอก Vercel ให้รัน `build.mjs` แล้วเสิร์ฟโฟลเดอร์ `site/` |
+| `site/` | service worker + manifest + ไอคอน (และ `index.html` ที่ build ออกมา ไม่เก็บใน git) |
+| `api/quote.js` | Serverless function ดึงราคาหุ้น (Yahoo · Finnhub ถ้ามี key) |
 | `api/levels.js` | คำนวณระดับราคาจากกราฟย้อนหลัง 1 ปี — swing high/low และ pivot points |
 
 ## สถาปัตยกรรม
 
 ```
-เบราว์เซอร์ ──► stock-cost-book.vercel.app  (site/ — หน้าเบา ~3KB)
-                        │ fetch + cache
+เบราว์เซอร์ ──► stock-cost-book.vercel.app   (ตัวแอปทั้งหมด + /api ดึงราคา)
+                        │ เฉพาะตอนล็อกอิน/ซิงก์
                         ▼
-              Supabase Storage (index-full.html — ตัวแอป อ่านอย่างเดียว)
-                        │
-                        ▼
-              Supabase Auth + Postgres (ตาราง stock_portfolios, RLS เห็นเฉพาะเจ้าของ)
+              Supabase โปรเจกต์ kopikabu     (ตาราง stock_portfolios, RLS เห็นเฉพาะเจ้าของ)
 ```
 
-หน้า Vercel เป็นแค่ตัวโหลด ตัวแอปอยู่บน Supabase Storage — เวลาอัปเดตจึงไม่ต้อง deploy Vercel ใหม่
+ตัวแอปอยู่บน Vercel ล้วน ถ้า Supabase ล่มหรือถูกพัก เว็บยังเปิดและใช้งานได้ แค่ไม่ซิงก์ข้ามเครื่องชั่วคราว
 Service worker แคชไว้ให้ เปิดออฟไลน์ได้และติดตั้งเป็นแอปบนมือถือได้
 
 **การเก็บข้อมูล** มี 3 โหมด เลือกอัตโนมัติ:
@@ -82,13 +79,7 @@ Service worker แคชไว้ให้ เปิดออฟไลน์ไ�
 
 ## อัปเดตแอป
 
-```bash
-node build.mjs   # แก้ portfolio.html ก่อน แล้วสั่งสร้างใหม่
-```
-จากนั้นอัปโหลด `index-full.html` ทับที่ Supabase Storage (bucket `app`, path `book/index.html`)
-— ปกติปิดสิทธิ์เขียนไว้ ต้องเปิด policy ชั่วคราวก่อนอัปแล้วปิดกลับ
-
-`site/` จะแตะเฉพาะตอนแก้หน้า loader / service worker / manifest เท่านั้น แล้วค่อย deploy Vercel
+แก้ `portfolio.html` แล้ว deploy ขึ้น Vercel ใหม่ (`node build.mjs` ใช้ตอนอยากดูผลในเครื่อง)
 
 ---
 
@@ -98,12 +89,7 @@ node build.mjs   # แก้ portfolio.html ก่อน แล้วสั่�
 
 | ชื่อ | ใช้ทำอะไร | จำเป็นไหม |
 |---|---|---|
-| `FINNHUB_KEY` | ดึงราคาหุ้น US แบบเรียลไทม์จาก finnhub.io | ไม่ใส่ก็ใช้ได้ แต่จะดึงได้เฉพาะหุ้นไทย |
-
-> ⚠️ ตอนนี้ตัวที่ deploy อยู่บน Vercel มีคีย์ Finnhub ฝังไว้ในไฟล์ `api/quote.js` เป็นค่าสำรอง
-> เพราะตั้ง environment variable แล้วยังไม่ติด **คีย์นั้นไม่ได้อยู่ใน repo นี้**
-> ไฟล์ในนี้อ่านจาก env อย่างเดียว ถ้าตั้ง `FINNHUB_KEY` สำเร็จเมื่อไหร่ ระบบจะใช้ค่าจาก env ก่อนเสมอ
-> และควรลบค่าสำรองออกจากตัวที่ deploy
+| `FINNHUB_KEY` | ดึงราคาหุ้น US จาก finnhub.io | ไม่จำเป็น ถ้าไม่ใส่จะใช้ราคาจาก Yahoo Finance แทน |
 
 ## หมายเหตุเรื่องคีย์
 

@@ -1,14 +1,16 @@
-var C = "scb-v1";
+var C = "scb-v3";
 self.addEventListener("install", function(){ self.skipWaiting(); });
-self.addEventListener("activate", function(e){ e.waitUntil(self.clients.claim()); });
+self.addEventListener("activate", function(e){ 
+  e.waitUntil(caches.keys().then(function(ks){
+    return Promise.all(ks.filter(function(k){ return k !== C; }).map(function(k){ return caches.delete(k); }));
+  }).then(function(){ return self.clients.claim(); }));
+ });
 self.addEventListener("fetch", function(e){
   var r = e.request;
   if (r.method !== "GET") return;
   var u = new URL(r.url);
   if (u.pathname.indexOf("/api/") === 0) return;   // ราคาสด ห้ามแคช
-  var mine = u.origin === self.location.origin ||
-             u.href.indexOf("/storage/v1/object/public/app/") > -1;
-  if (!mine) return;
+  if (u.origin !== self.location.origin) return;
   e.respondWith(
     fetch(r).then(function(res){
       if (res && res.ok) { var cp = res.clone(); caches.open(C).then(function(c){ c.put(r, cp); }); }

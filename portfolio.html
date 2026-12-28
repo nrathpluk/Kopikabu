@@ -472,8 +472,8 @@ footer{color:var(--ink-3); font-size:12.5px; display:flex; gap:14px; flex-wrap:w
 (function(){
 "use strict";
 const KEY="stock-cost-book-v1", TIPKEY="scb-tip-seen", TABKEY="scb-tab", DOC="portfolio/main", DAY=86400000;
-const SUPA={url:"https://qskjjobaflbpmqadmdqh.supabase.co",
-            key:"sb_publishable_EauSCdILGWapYz0QnCfo0A_6fLc6I2u",
+const SUPA={url:"https://ssrfxqpdkmjvxoebmgzi.supabase.co",
+            key:"sb_publishable_bkE2mK3Ljaawju-3bVYQRg_M7KFuvfN",
             table:"stock_portfolios",
             lib:"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"};
 const CCY={THB:{s:"฿"}, USD:{s:"$"}};
@@ -1255,7 +1255,7 @@ function priceNote(sym){
   if(!p||!p.at) return "กรอกเอง";
   const d=new Date(p.at);
   if(!isFinite(d.getTime())) return "กรอกเอง";
-  const src = p.src==="finnhub" ? "สด" : p.src==="yahoo" ? "ช้า 15 น." : "กรอกเอง";
+  const src = p.src==="finnhub" ? "สด" : p.src==="yahoo" ? "ช้า 15 น." : p.src==="yahoo-us" ? "Yahoo" : "กรอกเอง";
   const same = d.toDateString()===new Date().toDateString();
   const when = same ? d.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"}) : thDate(p.at.slice(0,10));
   return when+" · "+src;
@@ -1636,7 +1636,7 @@ document.getElementById("btnAddWatch").onclick=()=>{
     if(q){
       wPrice.value=q.price;
       note.innerHTML="ราคาล่าสุดของ <b>"+esc(sym)+"</b> คือ <b class=\"num\">"+cs(wCcy.value)+money(q.price)+"</b>"+
-        (q.src==="yahoo"?" (ช้ากว่าตลาดจริงราว 15 นาที)":" (ราคาสด)")+" — แก้ทับได้";
+        (q.src==="yahoo"?" (ช้ากว่าตลาดจริงราว 15 นาที)":q.src==="yahoo-us"?" (ราคาล่าสุดจาก Yahoo)":" (ราคาสด)")+" — แก้ทับได้";
     }else{
       note.textContent="ดึงราคา "+sym+" ไม่ได้ ลองเช็กชื่อหุ้น หรือกรอกราคาเอง";
     }
