@@ -1672,6 +1672,9 @@ function sellDialog(id){
     </div>
     <p class="hint">ขายไม่หมดได้ — ส่วนที่เหลือจะยังอยู่ในพอร์ตด้วยต้นทุนเดิม</p>`,
     body=>{
+      // หาใหม่ตอนกดบันทึก เพราะการซิงก์อาจเปลี่ยนรายการไประหว่างที่เปิดกล่องนี้
+      const l=state.lots.find(x=>x.id===id&&x.status==="open");
+      if(!l){ closeModal(); toast("รายการนี้ถูกแก้จากอีกเครื่องแล้ว เปิดใหม่อีกครั้ง"); return; }
       const q=+body.querySelector("#mQty").value, p=+body.querySelector("#mPrice").value;
       const d=body.querySelector("#mDate").value||todayISO();
       const fx=usd?(+body.querySelector("#mFx").value|| +S().fx):1;
@@ -1839,7 +1842,9 @@ document.getElementById("btnData").onclick=async()=>{
       const txt=body.querySelector("#dIn").value.trim();
       if(!txt){ toast("วางข้อมูลที่จะนำเข้าก่อน"); return; }
       try{
-        const s=normalize(JSON.parse(txt)); s.isSample=false; state=s;
+        const raw=JSON.parse(txt);
+        if(!raw||typeof raw!=="object"||!Array.isArray(raw.lots)){ toast("นี่ไม่ใช่ข้อมูลสำรองของ Kopikabu ยังไม่ได้เปลี่ยนอะไร"); return; }
+        const s=normalize(raw); s.isSample=false; state=s;
         closeModal(); persist(); toast("นำเข้าข้อมูลแล้ว");
       }catch(err){ toast("อ่านข้อมูลไม่ได้ — ต้องเป็น JSON ที่สำรองจากหน้านี้"); }
     },"นำเข้าทับของเดิม");
