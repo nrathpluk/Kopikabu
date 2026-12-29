@@ -20,3 +20,20 @@ self.addEventListener("fetch", function(e){
     })
   );
 });
+/* แจ้งเตือน: ข้อความเข้ารหัสมาจาก supabase/functions/alerts */
+self.addEventListener("push", function(e){
+  var d = {};
+  try { d = e.data.json(); } catch (x) {}
+  e.waitUntil(self.registration.showNotification(d.title || "Kopikabu", {
+    body: d.body || "", tag: d.tag || "kopikabu", renotify: true, icon: "/icon-512.png", badge: "/icon-180.png", data: { url: d.url || "/" }
+  }));
+});
+self.addEventListener("notificationclick", function(e){
+  e.notification.close();
+  var u = new URL((e.notification.data || {}).url || "/", self.location.origin);
+  if (u.origin !== self.location.origin) return;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function(cs){
+    if (!cs.length) return self.clients.openWindow(u.href);
+    return cs[0].focus().then(function(c){ c.postMessage({ go: u.hash.slice(1) }); });
+  }));
+});

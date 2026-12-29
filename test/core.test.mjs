@@ -120,6 +120,16 @@ T["สลิปจ่ายดอลลาร์ ไม่มีเรตใน�
 T["สลิปขาย: ค่าธรรมเนียมหักออกจากยอดที่ได้"] = () => { const o = Core.readSlip(slip({ side: "ขาย", total: "3,385.00 THB" })); assert.equal(o.side, "sell"); assert.equal(o.bad.join(), ""); };
 T["อ่านตัวเลขผิดหรือไม่ครบ ต้องไม่ผ่าน"] = () => { for (const x of [{ qty: "2.0100000" }, { price: "58.00 USD" }, { total: "3,475.00 THB" }, { com: "74.02 THB" }, { com: "-" }, { rate: "" }, { done: "" }, { done: "39 ธ.ค. 69 - 02:15 น." }, { value: "3,400.00 USD" }, { sym: "" }]) assert.ok(Core.readSlip(slip(x)).bad.length, JSON.stringify(x)); assert.equal(Core.readSlip([{ t: "แมว", x: 0, y: 0, w: 1, h: 1 }]).error, "none"); };
 T["สลิปใบเดิมถูกจับได้ว่าซ้ำ"] = () => { const o = Core.readSlip(slip()), s = mk({ lots: [lot({ symbol: "KO", qty: 2, price: 50, date: "2026-12-28" })] }); assert.equal(Core.slipDup(s, o), true); s.lots[0].qty = 2.1; assert.equal(Core.slipDup(s, o), false); };
+T["เป้าหมาย: เงินที่ซื้อแต่ละเดือนและจำนวนเดือนต่อเนื่อง"] = () => {
+  const s = mk({ lots: [lot({ qty: 1, date: "2026-10-05", fee: 1 }), lot({ id: "b", qty: 1, date: "2026-11-20" }), lot({ id: "c", qty: 0.5, date: "2026-11-02", status: "closed", sellPrice: 1, sellDate: "2026-12-01", fxSell: 33 }), lot({ id: "d", qty: 1, date: "2026-08-01" })] }), g = Core.saving(s, "2026-12-29");
+  assert.equal(g.now, 0); assert.equal(g.streak, 2); near(g.months[3].v, 101 * 33); near(g.months[4].v, 150 * 33); assert.equal(g.months.map((m) => m.m).join(), "2026-07,2026-08,2026-09,2026-10,2026-11,2026-12"); assert.equal(Core.saving(s, "2027-01-05").streak, 0); assert.equal(Core.saving(s, "2026-11-30").streak, 2);
+};
+T["ปันผลที่น่าจะได้: ถือก่อน XD ขายหลัง XD ยังได้ และไม่ถามซ้ำ"] = () => {
+  const DV = { KO: [["2025-12-01", 0.51], ["2026-03-13", 0.53], ["2026-06-15", 0.53], ["2026-09-15", 0.53], ["2026-12-01", 0.53]] }, k = (o) => lot({ symbol: "KO", qty: 10, ...o });
+  const s = mk({ lots: [k({ date: "2026-11-30" }), k({ id: "b", date: "2026-12-01" }), k({ id: "c", qty: 4, date: "2026-10-01", status: "closed", sellPrice: 1, sellDate: "2026-12-01", fxSell: 33 }), k({ id: "e", qty: 5, date: "2026-10-01", status: "closed", sellPrice: 1, sellDate: "2026-11-30", fxSell: 33 })] }), a = Core.divsAhead(s, DV, "2026-12-29");
+  assert.equal(a.due.length, 1); assert.equal(a.due[0].n, 14); near(a.due[0].net, 14 * 0.53 * 0.85, 1e-9); assert.equal(a.next[0].n, 20); assert.ok(a.next[0].ex > "2027-02-20" && a.next[0].ex < "2027-03-25", a.next[0].ex);
+  s.dividends.push({ id: "d", symbol: "KO", ccy: "USD", date: "2026-12-15", gross: 7, tax: 1, fx: 33 }); assert.equal(Core.divsAhead(s, DV, "2026-12-29").due.length, 0); s.dividends = []; s.settings.divskip = { "KO 2026-12-01": 1 }; assert.equal(Core.divsAhead(s, DV, "2026-12-29").due.length, 0);
+};
 let bad = 0;
 for (const [n, f] of Object.entries(T)) try { f(); console.log("ผ่าน  " + n); } catch (e) { bad++; console.log("ไม่ผ่าน  " + n + "\n   " + e.message); }
 process.exit(bad ? 1 : 0);

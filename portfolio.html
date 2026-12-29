@@ -536,6 +536,17 @@ dialog::backdrop{background:rgb(20 12 8/.58)}
 @media(max-height:480px) and (min-width:761px){.brand{height:52px}.floor,.sync{display:none}.nav a{height:52px}.fb{grid-template-columns:minmax(0,1fr) 300px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.arrive{animation-timing-function:steps(1)}.spin .ic{animation-duration:2.4s}}
 
+/* ---------- เป้าหมาย ปันผลข้างหน้า สำเนา ---------- */
+.goal{padding:2px var(--ip) 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,220px);gap:12px 28px;align-items:end}
+.goal .g1 b{font-size:24px;line-height:1.3}.goal .s2{font-size:14px;color:var(--ink-2);margin-top:6px}
+.gbar{height:10px;border-radius:5px;background:var(--track);overflow:hidden;margin-top:8px}.gbar i{display:block;height:100%;background:var(--rim);border-radius:5px}
+.gm{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;height:84px}.gm li{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-height:0}.gm i{width:100%;max-width:26px;background:var(--line-ctl);border-radius:3px 3px 0 0;opacity:.55}.gm i.now{background:var(--rim);opacity:1}.gm em{font:400 12px/1.3 var(--f);color:var(--ink-3);border-top:1px solid var(--line-ctl);width:calc(100% + 8px);text-align:center;padding-top:4px;flex:none;white-space:nowrap}
+.goal .g2{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px}.goal .g2 p:first-child{display:flex;justify-content:space-between;font-size:14px}
+button.link{cursor:pointer}
+@container (max-width:639px){.goal{grid-template-columns:minmax(0,1fr);gap:16px}}
+.ah{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:10px var(--ip);border-top:1px solid var(--line);line-height:1.4;min-height:60px}.ah small{display:block;font-size:13px;color:var(--ink-3)}.ah .aa{grid-column:1/-1;display:flex;gap:8px}
+.bks li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);line-height:1.4}.bks li:first-child{border:0}.bks small{display:block;font-size:13px;color:var(--ink-3)}#gbk:empty{display:none}
+.steps{margin:0;padding-left:22px;color:var(--ink-2)}.steps li{padding:3px 0}#albtn{display:grid;gap:8px}
 /* ---------- สลิป ---------- */
 .sls:empty{display:none}
 .sls li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:10px;background:var(--enamel-2);line-height:1.45}
@@ -603,6 +614,7 @@ button.sync{text-align:left}button.sync:hover{color:var(--ink)}
     <symbol id="i-set" viewBox="0 0 20 20"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></symbol>
     <symbol id="i-check" viewBox="0 0 20 20"><path d="M4 10.500l4 4 8-9"/></symbol>
     <symbol id="i-chart" viewBox="0 0 20 20"><path d="M3 14l4.500-5 3.500 3L17 5M3 17h14"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 20 20"><path d="M10 3a4.500 4.500 0 0 1 4.500 4.500c0 4 1.500 5.500 2 6H3.500c.5-.5 2-2 2-6A4.500 4.500 0 0 1 10 3ZM8 16.500a2.100 2.100 0 0 0 4 0"/></symbol>
     <symbol id="i-scan" viewBox="0 0 20 20"><path d="M3 7V4.500A1.500 1.500 0 0 1 4.500 3H7M13 3h2.500A1.500 1.500 0 0 1 17 4.500V7M17 13v2.500a1.500 1.500 0 0 1-1.500 1.500H13M7 17H4.500A1.500 1.500 0 0 1 3 15.500V13M6.500 8h7M6.500 12h4.500"/></symbol>
     <symbol id="i-tag" viewBox="0 0 20 20"><path d="M3 3.500h6l8 8-5.500 5.500-8-8ZM6.500 7h.01"/></symbol>
   </defs>
@@ -643,6 +655,7 @@ button.sync{text-align:left}button.sync:hover{color:var(--ink)}
   <button data-refresh><svg class="ic"><use href="#i-re"/></svg>อัปเดตราคา</button>
   <button data-act="slip"><svg class="ic"><use href="#i-scan"/></svg>อ่านจากสลิป</button>
   <button data-act="sync"><svg class="ic"><use href="#i-link"/></svg>ใช้กับเครื่องอื่น</button>
+  <button data-act="alerts"><svg class="ic"><use href="#i-bell"/></svg>แจ้งเตือน</button>
   <button data-act="backup"><svg class="ic"><use href="#i-save"/></svg>สำรองข้อมูล</button>
   <button data-act="settings"><svg class="ic"><use href="#i-set"/></svg>ตั้งค่า</button>
   <div class="thm"><div class="lbl" id="l-th">สีหน้าจอ</div><div class="seg tall" role="group" aria-labelledby="l-th"><button data-theme-set="">ตามเครื่อง</button><button data-theme-set="light">สว่าง</button><button data-theme-set="dark">มืด</button></div></div>
@@ -839,6 +852,21 @@ function readSlip(L){
 const slipDup=(s,o)=>s.lots.some(l=>l.symbol===o.sym&&(o.side==='buy'?l.date===o.date&&Math.abs(l.price-o.price)<.006&&Math.abs(l.qty-o.qty)<1e-7:l.status==='closed'&&l.sellDate===o.date&&Math.abs(l.sellPrice-o.price)<.006))
   &&(o.side==='buy'||Math.abs(s.lots.filter(l=>l.symbol===o.sym&&l.status==='closed'&&l.sellDate===o.date&&Math.abs(l.sellPrice-o.price)<.006).reduce((a,l)=>a+l.qty,0)-o.qty)<1e-7);
 
+/* ---------- เป้าหมายการเก็บ: เงินที่ซื้อหุ้นในแต่ละเดือน เป็นบาท ---------- */
+function saving(s,today){const rate=Math.max(0,+s.settings.feeUS||0)/100,by={};s.lots.forEach(l=>{const v=l.qty*l.price,k=l.date.slice(0,7);by[k]=(by[k]||0)+(v+(l.fee!=null?l.fee:l.ccy==='USD'?v*rate:0))*(l.ccy==='USD'?l.fxBuy:1)});
+  const back=n=>{const [y,m]=today.split('-').map(Number),d=new Date(Date.UTC(y,m-1-n,1));return d.toISOString().slice(0,7)},months=[5,4,3,2,1,0].map(n=>({m:back(n),v:by[back(n)]||0}));
+  /* เดือนนี้ยังไม่ซื้อ ไม่นับว่าขาดช่วง */
+  let n=by[back(0)]?0:1,streak=0;while(by[back(n)]){streak++;n++}return{months,now:by[back(0)]||0,streak}}
+/* ---------- ปันผลที่น่าจะได้  DV={V:[[วันขึ้น XD, ต่อหุ้น],…]} คนที่ถือก่อนวันขึ้น XD เป็นคนได้ ---------- */
+function divsAhead(s,DV,today){const day=(a,b)=>(Date.parse(b)-Date.parse(a))/DAY,plus=(d,n)=>new Date(Date.parse(d)+n*DAY).toISOString().slice(0,10),skip=s.settings.divskip||{},tax=1-pos(s.settings.taxUS)/100,due=[],next=[];
+  const syms=[...new Set(s.lots.filter(l=>l.ccy==='USD').map(l=>l.symbol))];
+  syms.forEach(y=>{const a=DV[y]||[],L=s.lots.filter(l=>l.symbol===y);
+    a.forEach(([ex,amt])=>{const n=L.filter(l=>l.date<ex&&!(l.status==='closed'&&l.sellDate<ex)).reduce((t,l)=>t+l.qty,0),age=day(ex,today);
+      if(age<0||age>95||n*amt<.005||skip[y+' '+ex]||s.dividends.some(d=>d.symbol===y&&d.date>=ex&&day(ex,d.date)<=75))return;due.push({sym:y,ex,amt,n:+n.toFixed(9),net:n*amt*tax,age})});
+    const n=L.filter(l=>l.status==='open').reduce((t,l)=>t+l.qty,0);if(!n||a.length<3)return;
+    const g=a.slice(-5).slice(1).map((x,i,z)=>day(a.slice(-5)[i][0],x[0])).sort((p,q)=>p-q),gap=g[g.length>>1],ex=plus(a.at(-1)[0],gap);if(gap<20||ex<=today)return;next.push({sym:y,ex,amt:a.at(-1)[1],n:+n.toFixed(9),net:n*a.at(-1)[1]*tax})});
+  return{due:due.sort((a,b)=>b.ex.localeCompare(a.ex)),next:next.sort((a,b)=>a.ex.localeCompare(b.ex))}}
+
 /* ---------- เวลาตลาด ---------- */
 const HOL=new Set('2027-01-01 2027-01-18 2027-02-15 2027-03-26 2027-05-31 2027-06-18 2027-07-05 2027-09-06 2027-11-25 2027-12-24 2028-01-17 2028-02-21 2028-04-14 2028-05-29 2028-06-19 2028-07-04 2028-09-04 2028-11-23 2028-12-25'.split(' '));
 const HALF=new Set('2027-11-26 2028-07-03 2028-11-24'.split(' ')),endOf=d=>HALF.has(d)?780:960;
@@ -938,7 +966,7 @@ function build(s,HX,now=Date.now(),SP={}){
   /* ล็อตที่ใช้เรตตั้งต้นเก่า 36.20 โดยไม่ได้ยืนยัน และต่างจากเรตตลาดวันนั้น */
   const fxBad=lots.filter(l=>l.ccy==='USD'&&!l.fxOk&&l.fx===OLD_FX).map(l=>({l,m:onDay(HX[FXS],l.date)})).filter(x=>x.m&&Math.abs(x.m/x.l.fx-1)>.005);
   return{H,T,hist,splits:splitsDue(s,SP,TODAY),PX,FX,FXP,DP,TODAY,SES,DAYS,HIST,fxBad,costN,costB,DB:{lots,closed,sold,div,cash,watch:s.watch.map(w=>({id:w.id,sym:w.sym,ccy:w.ccy})),targets}}}
-return{readSlip,slipDup,FXS,BX,splitsDue,applySplit,DAY,uid,clone,blank,normalize,same,merge,owned,revert,sell,unsell,saleLots,market,build,onDay,nyDate,symOf,isDate,autoFx,fxNow,pos}})();
+return{saving,divsAhead,readSlip,slipDup,FXS,BX,splitsDue,applySplit,DAY,uid,clone,blank,normalize,same,merge,owned,revert,sell,unsell,saleLots,market,build,onDay,nyDate,symOf,isDate,autoFx,fxNow,pos}})();
 
 (()=>{'use strict';
 /* ================= FORMAT ================= */
@@ -964,13 +992,13 @@ const localD=t=>{const d=new Date(t);return `${d.getFullYear()}-${String(d.getMo
 const hm=t=>{const d=new Date(t),h=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');return localD(t)===localD(Date.now())?h:td(localD(t),0)+' '+h};
 
 /* ================= STORE: เก็บในเครื่อง + ซิงก์ผ่าน Supabase ================= */
-const KEY='stock-cost-book-v1',SYNCKEY='kopikabu-sync-key',BASEKEY='kopikabu-synced',HISTKEY='kopikabu-hist2',THEMEKEY='kopikabu-theme';
+const KEY='stock-cost-book-v1',SYNCKEY='kopikabu-sync-key',BASEKEY='kopikabu-synced',HISTKEY='kopikabu-hist3',PUSHKEY='kopikabu-push',THEMEKEY='kopikabu-theme';
 const SUPA={url:'https://ssrfxqpdkmjvxoebmgzi.supabase.co',key:'sb_publishable_bkE2mK3Ljaawju-3bVYQRg_M7KFuvfN'};
 const QRLIB='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',QRSRI='sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k';
 const {FXS,BX,uid,clone,same,symOf,pos}=Core;
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 const parse=(t,d)=>{try{return JSON.parse(t)||d}catch(e){return d}};
-let state=Core.normalize(parse(ls.get(KEY),null)),HX=parse(ls.get(HISTKEY),{at:0,s:{}});if(!HX.s)HX={at:0,s:{}};HX.sp=HX.sp||{};ls.del('kopikabu-hist');
+let state=Core.normalize(parse(ls.get(KEY),null)),HX=parse(ls.get(HISTKEY),{at:0,s:{}});if(!HX.s)HX={at:0,s:{}};HX.sp=HX.sp||{};HX.dv=HX.dv||{};ls.del('kopikabu-hist');ls.del('kopikabu-hist2');
 let mode='local',syncKey='',pulling=false,saveTimer=null,pushedAt=0,SYNC='local',SYNCTXT='เก็บในเครื่องนี้';
 const saveLocal=()=>ls.set(KEY,JSON.stringify(state));
 /* updatedAt คือเวลาที่เจ้าของแก้รายการ การอัปเดตราคาอัตโนมัติจึงไม่นับ ไม่งั้นเครื่องที่ข้อมูลเก่าจะดูใหม่กว่า */
@@ -1027,12 +1055,12 @@ const spin=()=>document.querySelectorAll('[data-refresh]').forEach(b=>b.classLis
 /* ราคาปิดย้อนหลัง 1 ปี เก็บไว้ในเครื่อง ดึงใหม่เมื่อมีหุ้นใหม่หรือเก่าเกิน 8 ชั่วโมง */
 async function loadHistory(){if(histBusy)return;const need=[...new Set([FXS,BX,...wanted(),...state.lots.filter(l=>l.ccy==='USD').map(l=>l.symbol)])],now=Date.now(),old=now-HX.at>288e5;
   const list=need.filter(y=>(old||!HX.s[y])&&now-(histTried[y]||0)>6e5);if(!list.length)return;histBusy=true;list.forEach(y=>histTried[y]=now);
-  try{const r=await fetch('/api/history?symbols='+encodeURIComponent(list.join(',')),{signal:AbortSignal.timeout(15000)});if(!r.ok)throw 0;const j=await r.json();Object.assign(HX.s,j.series||{});Object.assign(HX.sp,j.splits||{});if(old&&Object.keys(j.series||{}).length)HX.at=now;
-    Object.keys(HX.s).forEach(y=>{if(!need.includes(y)){delete HX.s[y];delete HX.sp[y]}});ls.set(HISTKEY,JSON.stringify(HX))}catch(e){list.forEach(y=>histTried[y]=now-54e4)}
+  try{const r=await fetch('/api/history?symbols='+encodeURIComponent(list.join(',')),{signal:AbortSignal.timeout(15000)});if(!r.ok)throw 0;const j=await r.json();list.forEach(y=>{if(!(j.series||{})[y]&&!/_404|no_data|not_us/.test((j.errors||{})[y]||''))histTried[y]=now-54e4});Object.assign(HX.s,j.series||{});Object.assign(HX.sp,j.splits||{});Object.assign(HX.dv,j.divs||{});if(old&&Object.keys(j.series||{}).length)HX.at=now;
+    Object.keys(HX.s).forEach(y=>{if(!need.includes(y)){delete HX.s[y];delete HX.sp[y];delete HX.dv[y]}});ls.set(HISTKEY,JSON.stringify(HX))}catch(e){list.forEach(y=>histTried[y]=now-54e4)}
   histBusy=false;render()}
 /* ราคาเก่ากว่าที่ควร: ตลาดเปิดแต่เกิน 15 นาที หรือยังไม่ได้ราคาหลังปิดรอบล่าสุด */
 function isStale(){const t=Date.parse(state.lastQuote)||0,m=Core.market(Date.now());return m.open?Date.now()-t>9e5:t<m.last}
-function tick(){if(document.visibilityState!=='visible')return;const t=Date.now()-(Date.parse(state.lastQuote)||0);if(isStale()||(state.settings.live!==false&&Core.market(Date.now()).open&&t>55e3))refresh(true)}
+function tick(){if(document.visibilityState!=='visible')return;if(MD&&MD.H.length&&(!MD.T.histOk||!MD.T.benchOk))loadHistory();const t=Date.now()-(Date.parse(state.lastQuote)||0);if(isStale()||(state.settings.live!==false&&Core.market(Date.now()).open&&t>55e3))refresh(true)}
 
 /* ================= MODEL ================= */
 let DB,PX={},FX=36.2,TODAY=Core.nyDate(Date.now()),SES=TODAY,DAYS=[],HIST={},DP=0,SET={},SECT={},CLOSED=true,STALE=false,AT='',FXAT='',MKT='',costN,costB,ACK={},ACKW={};
@@ -1122,7 +1150,7 @@ function vHome(){const{H,T}=MD,el=$('#v-home');
   const L=levelList(),D=L.filter(waiting),multi=H.length>1,nx=L.filter(x=>x.s.d!=null).slice(0,3),noLv=H.filter(h=>!Object.keys(DB.targets[h.sym]||{}).length),any=L.some(x=>x.s.k!=='none');
   const up=Math.max(0,...H.map(h=>h.day)),dn=Math.max(0,...H.map(h=>-h.day)),sp=up+dn||1,zero=dn/sp*100;
   const hv=heavy(),hq=hv.filter(h=>!(ACKW[h.sym]&&h.w<ACKW[h.sym]+5));
-  const fb=MD.fxBad,qr=[...MD.splits.map((x,i)=>`<li><button class="go" data-act="split" data-i="${i}">${x.sym} ${x.ratio>=1?`แตกหุ้น ${nf(x.ratio,x.ratio%1?2:0)} ต่อ 1`:`รวมหุ้น ${nf(1/x.ratio,(1/x.ratio)%1>.001?2:0)} เป็น 1`} <span class="nw">เมื่อ ${td(x.date)}</span></button><button class="ack" data-act="split" data-i="${i}">ตรวจจำนวน</button></li>`),...(hq.length?[`<li><button class="go" data-go="alloc" data-sym="${hq[0].sym}">${hq.length>1?`เกินเกณฑ์ ${SET.warnSym}% อยู่ ${hq.length} ตัว`:`${hq[0].sym} ${nf(hq[0].w,1)}% ของพอร์ต เกินเกณฑ์ ${SET.warnSym}%`}</button><button class="ack" data-ackw>รับทราบ</button></li>`]:[]),...(fb.length?[`<li><button class="go" data-lot="${fb[0].l.id}">เรตซื้อ ${[...new Set(fb.map(x=>x.l.sym))].join(' ')} ${nf(fb[0].l.fx,2)} <span class="nw">ตลาดวันนั้น ${nf(fb[0].m,2)}</span></button><button class="ack" data-act="fxfix">ใช้เรตตลาด</button></li>`]:[])];const quiet=qr.length?`<div class="quiet"><ul>${qr.join('')}</ul></div>`:'';
+  const fb=MD.fxBad,qr=[...MD.splits.map((x,i)=>`<li><button class="go" data-act="split" data-i="${i}">${x.sym} ${x.ratio>=1?`แตกหุ้น ${nf(x.ratio,x.ratio%1?2:0)} ต่อ 1`:`รวมหุ้น ${nf(1/x.ratio,(1/x.ratio)%1>.001?2:0)} เป็น 1`} <span class="nw">เมื่อ ${td(x.date)}</span></button><button class="ack" data-act="split" data-i="${i}">ตรวจจำนวน</button></li>`),...(hq.length?[`<li><button class="go" data-go="alloc" data-sym="${hq[0].sym}">${hq.length>1?`เกินเกณฑ์ ${SET.warnSym}% อยู่ ${hq.length} ตัว`:`${hq[0].sym} ${nf(hq[0].w,1)}% ของพอร์ต เกินเกณฑ์ ${SET.warnSym}%`}</button><button class="ack" data-ackw>รับทราบ</button></li>`]:[]),...(fb.length?[`<li><button class="go" data-lot="${fb[0].l.id}">เรตซื้อ ${[...new Set(fb.map(x=>x.l.sym))].join(' ')} ${nf(fb[0].l.fx,2)} <span class="nw">ตลาดวันนั้น ${nf(fb[0].m,2)}</span></button><button class="ack" data-act="fxfix">ใช้เรตตลาด</button></li>`]:[])];const dd=Core.divsAhead(state,HX.dv,TODAY).due.filter(x=>x.age>=14);if(dd.length)qr.push(`<li><button class="go" data-go="money">${dd[0].sym} น่าจะได้ปันผลแล้ว <span class="nw">ราว ฿${nf(dd[0].net*FX,2)}</span></button><button class="ack" data-act="gotdiv" data-s="${dd[0].sym}" data-ex="${dd[0].ex}">บันทึก</button></li>`);const quiet=qr.length?`<div class="quiet"><ul>${qr.join('')}</ul></div>`:'';
   const some=any&&noLv.length?`<p class="s2">อีก ${noLv.length} ตัวยังไม่ได้ตั้งจุดรับ</p>`:'';
   const cup=`<section class="cup" aria-label="วันนี้"><div class="cup-in">
     <div><p class="k">${CLOSED?'รอบล่าสุด':'วันนี้'} ${DOW[new Date(SES).getUTCDay()]} ${td(SES,0)}${AT?` · ${STALE?`<span class="old">ราคาเก่า ${AT}</span>`:`ราคา ${AT}`}`:''}</p><p class="day ${dir(T.day)}"><b>${sb(T.day)}</b><span>${pc(T.dayp)}</span></p></div>
@@ -1135,7 +1163,7 @@ function vHome(){const{H,T}=MD,el=$('#v-home');
   :any?`<section class="paper" aria-labelledby="sl"><div class="slip white"><div class="calm"><svg aria-hidden="true"><use href="#cupart"/></svg><div><h2 id="sl">วันนี้ไม่มีเรื่องต้องตัดสินใจ</h2><p class="s2">นั่งจิบกาแฟต่อได้เลย${nx.length?`<br>${nx[0].sym} ${nx[0].s.txt} ${nx[0].s.to} ${px(nx[0].s.lv,nx[0].ccy)}`:''}</p>${some}</div></div>${quiet}</div></section>`
   :`<section class="paper" aria-labelledby="sl"><div class="slip white"><div class="calm"><svg aria-hidden="true"><use href="#cupart"/></svg><div><h2 id="sl">ยังไม่ได้ตั้งจุดรับ</h2><p class="s2">ตั้งราคาที่อยากซื้อเพิ่ม แล้วแอปจะบอกเมื่อถึง</p></div></div><div class="cta"><button class="btn" data-lv="${H[0].sym}">ตั้งจุดรับ ${H[0].sym}</button></div>${quiet}</div></section>`;
   const movers=`<section class="tray"><div class="th"><h2>${multi?CLOSED?'รอบล่าสุดมาจากตัวไหน':'วันนี้มาจากตัวไหน':'หุ้นที่ถืออยู่'}</h2><a class="link end" href="#port">ดูพอร์ต${ic('go')}</a></div>
-    ${multi?`<ul>${[...H].sort((a,b)=>Math.abs(b.day)-Math.abs(a.day)).map(h=>`<li><button class="mv" data-open="${h.sym}" aria-label="${h.sym} ราคา ${px(h.p,h.ccy)} ${pc(h.dayp)} เปลี่ยน ${sb(h.day)}"><span class="sym">${h.sym}</span><span class="prc"><span class="pr">${px(h.p,h.ccy)}</span><span class="pc ${dir(h.dayp)}">${pc(h.dayp)}</span></span><span class="dv" style="--o:${zero.toFixed(1)}%"><i class="${h.day<0?'m':'p'}" style="width:calc(${(Math.abs(h.day)/sp*100).toFixed(1)}% - 1px)"></i></span><span class="am ${dir(h.day)}">${sb(h.day)}</span></button></li>`).join('')}</ul>`
+    ${multi?`<ul>${[...H].sort((a,b)=>Math.abs(b.day)-Math.abs(a.day)).map(h=>`<li><button class="mv" data-open="${h.sym}" aria-label="${h.sym} ราคา ${px(h.p,h.ccy)} ${pc(h.dpp)} เปลี่ยน ${sb(h.day)}"><span class="sym">${h.sym}</span><span class="prc"><span class="pr">${px(h.p,h.ccy)}</span><span class="pc ${dir(h.dpp)}">${pc(h.dpp)}</span></span><span class="dv" style="--o:${zero.toFixed(1)}%"><i class="${h.day<0?'m':'p'}" style="width:calc(${(Math.abs(h.day)/sp*100).toFixed(1)}% - 1px)"></i></span><span class="am ${dir(h.day)}">${sb(h.day)}</span></button></li>`).join('')}</ul>`
      :`<button class="one" data-open="${H[0].sym}"><span class="sym">${H[0].sym}</span><span class="sym r">${px(H[0].p,H[0].ccy)}</span><small>${qn(H[0].qty)} หุ้น</small><small class="r">ต้นทุนเฉลี่ย ${px(H[0].avg,H[0].ccy)}</small>${rail(L.find(x=>x.h))}</button>`}
     ${T.fxd?`<p class="fxr"><span>ค่าเงินวันนี้ ไม่รวมในยอดข้างบน</span><span>${sb(T.fxd)}</span></p>`:''}</section>`;
   const near=L.length>1&&nx.length?`<section class="tray"><div class="th"><h2>ใกล้จุดที่ตั้งไว้</h2><a class="link end" href="#levels">ดูทั้งหมด${ic('go')}</a></div><ul>
@@ -1154,7 +1182,12 @@ function vHome(){const{H,T}=MD,el=$('#v-home');
     ${T.hasCash?`<div class="bl"><dt>เงินสด ${T.cUSD<0?M:''}${px(T.cUSD,'USD')}</dt><dd>${bt(T.cUSDb)}</dd></div>
     <div class="bl sum"><dt>หุ้นรวมเงินสด</dt><dd>${bt(T.whole)}</dd></div>`:''}</dl><p class="bn">คิดที่ ฿${nf(FX,2)} ต่อ $1 ${FXAT}</p></div></section>`;
   /* document order = reading order: phone is one list, desktop has the slip column right after the cup */
-  el.innerHTML=wideQ.matches?`<div class="home wide">${cup}<div class="col rc">${slip}${near}${bill}</div><div class="col">${movers}${chartS}</div></div>`:`<div class="home">${cup}${slip}${movers}${near}${chartS}${bill}</div>`;fillH()}
+  const G=Core.saving(state,TODAY),gm=pos(SET.goalM),gv_=pos(SET.goalV),mx=Math.max(gm,...G.months.map(m=>m.v))||1,b0=v=>'฿'+nf(v,v<1000&&v%1?2:0),left=gm-G.now,bar=(p,l)=>`<div class="gbar" role="img" aria-label="${l}"><i style="width:${Math.max(p>0?1.5:0,Math.min(100,p)).toFixed(1)}%"></i></div>`;
+  const goal=`<section class="tray" aria-labelledby="gh"><div class="th"><h2 id="gh">เก็บหุ้นเดือนนี้</h2><button class="link end" data-act="goal">${gm||gv_?'แก้เป้า':'ตั้งเป้า'}</button></div><div class="goal"><div class="g1"><p><b>${b0(G.now)}</b>${gm?` <span class="mut">จาก ${b0(gm)}</span>`:''}</p>${gm?bar(G.now/gm*100,`เก็บได้ ${nf(G.now/gm*100)}% ของเป้าเดือนนี้`):''}
+    <p class="s2">${[gm?left>0?`อีก ${b0(left)} ถึงเป้าเดือนนี้`:'ถึงเป้าเดือนนี้แล้ว':'',G.streak?`เก็บต่อเนื่อง ${G.streak} เดือน`:''].filter(Boolean).map(t=>`<span class="nw">${t}</span>`).join(' · ')||'เดือนนี้ยังไม่ได้ซื้อ'}</p></div>
+    <ul class="gm" aria-label="เงินที่ซื้อหุ้นย้อนหลัง 6 เดือน">${G.months.map((m,i)=>`<li><span class="sr">${MON[+m.m.slice(5)-1]} ${b0(m.v)}</span><i aria-hidden="true" class="${i===5?'now':''}" style="height:${m.v?Math.max(6,m.v/mx*100).toFixed(0):0}%"></i><em aria-hidden="true">${MON[+m.m.slice(5)-1]}</em></li>`).join('')}</ul>
+    ${gv_?`<div class="g2"><p><span>เป้าพอร์ต ${b0(gv_)}</span><b>${T.val>=gv_?'ถึงแล้ว':nf(T.val/gv_*100,T.val/gv_<.1?1:0)+'%'}</b></p>${bar(T.val/gv_*100,`มูลค่าพอร์ตเป็น ${nf(T.val/gv_*100,1)}% ของเป้า`)}${gm&&T.val<gv_?(n=>`<p class="s2">ถ้าเก็บเดือนละ ${b0(gm)} อีกราว ${n>=24?`${Math.floor(n/12)} ปี${n%12?` ${n%12} เดือน`:''}`:`${n} เดือน`} ไม่นับกำไรหรือขาดทุน</p>`)(Math.ceil((gv_-T.val)/gm)):''}</div>`:''}</div></section>`;
+  el.innerHTML=wideQ.matches?`<div class="home wide">${cup}<div class="col rc">${slip}${near}${bill}</div><div class="col">${movers}${goal}${chartS}</div></div>`:`<div class="home">${cup}${slip}${movers}${goal}${near}${chartS}${bill}</div>`;fillH()}
 /* desktop: the chart takes up the slack so both columns end on the same line */
 let extra=0;function fillH(){extra=0;drawHome();const r=$('.wide .rc'),c=$('#ctray');if(!r||!c||!c.offsetHeight)return;const d=r.lastElementChild.getBoundingClientRect().bottom-c.getBoundingClientRect().bottom;extra=Math.max(-64,Math.min(140,Math.round(d)));if(extra)drawHome()}
 const NOWN={30:'1 เดือนล่าสุด',91:'3 เดือนล่าสุด',182:'6 เดือนล่าสุด',400:'1 ปีล่าสุด'};
@@ -1174,7 +1207,7 @@ function vPort(){const{H,T}=MD,el=$('#v-port');
   if(open_===undefined)open_=H.length===1||deskQ.matches?H[0].sym:null;const one=H.length===1,cell=(v,p)=>`<span class="r"><b class="${dir(v)}">${sb(v)}</b><small class="${dir(v)}">${pc(p,p===T.dayp?2:1)}</small></span>`;
   el.innerHTML=`<section class="tray tbl"><div class="th kopi sumrow"><h2>หุ้นที่ถืออยู่ <span>${H.length} ตัว</span></h2>${one?'':`${cell(T.day,T.dayp)}<span class="c-q"></span><span class="r"><b>${bt(T.val)}</b><small>รวมทั้งพอร์ต</small></span>${cell(T.pl,T.plp)}<span></span><span class="r m"><b>${bt(T.val)}</b><small class="${dir(T.pl)}">${sb(T.pl)} (${pc(T.plp,1)})</small></span>`}</div>
   <div class="hd" aria-hidden="true"><span>หุ้น</span><span class="c-sp">1 เดือน</span><span class="r">ราคาล่าสุด</span><span class="r">${CLOSED?'รอบล่าสุด':'วันนี้'}</span><span class="r c-q">จำนวน</span><span class="r">มูลค่า</span><span class="r">กำไรที่ยังไม่ขาย</span><span></span></div>
-  <ul>${H.map(h=>{const s=status(h.sym,h.p),on=open_===h.sym,tg=stTag(s);return `<li id="pt-${h.sym}" style="scroll-margin-top:72px"><button class="row" data-row="${h.sym}" aria-expanded="${on}" aria-label="${h.sym} ${s.on?s.txt:''} มูลค่า ${nf(h.val,DP)} บาท ${PLN(h.pl)} ${nf(h.pl,DP)} บาท ${nf(h.plp,2)}% วันนี้${h.dayp<0?'ลง':'ขึ้น'} ${nf(h.dayp,2)}%">
+  <ul>${H.map(h=>{const s=status(h.sym,h.p),on=open_===h.sym,tg=stTag(s);return `<li id="pt-${h.sym}" style="scroll-margin-top:72px"><button class="row" data-row="${h.sym}" aria-expanded="${on}" aria-label="${h.sym} ${s.on?s.txt:''} มูลค่า ${nf(h.val,DP)} บาท ${PLN(h.pl)} ${nf(h.pl,DP)} บาท ${nf(h.plp,2)}% วันนี้${h.dpp<0?'ขาดทุน':'กำไร'} ${nf(h.dpp,2)}%">
     <span><span class="nm"><span class="a">${h.sym}</span>${tg}</span><span class="b">${SECT[h.sym]||'ยังไม่ได้ตั้งกลุ่ม'}</span></span>
     <span class="c-sp">${HIST[h.sym]?spark(h.sym):''}</span>
     <span class="r"><span class="a">${px(h.p,h.ccy)}</span><br><span class="b">เฉลี่ย ${px(h.avg,h.ccy)}</span></span>
@@ -1182,7 +1215,7 @@ function vPort(){const{H,T}=MD,el=$('#v-port');
     <span class="r c-q"><span class="a">${qn(h.qty,4)}</span><br><span class="b">${held(h.first)}</span></span>
     <span class="r"><span class="a">${bt(h.val)}</span><br><span class="b">${nf(h.w,1)}% ของพอร์ต</span></span>
     <span class="r"><span class="a ${dir(h.pl)}">${sb(h.pl)}</span><br><span class="b ${dir(h.pl)}">${pc(h.plp)}</span></span>
-    <span class="c-m"><span class="nm"><span class="a">${h.sym}</span>${tg}</span><span class="b nw">${px(h.p,h.ccy)} ${CLOSED?'':'<span class="wd">วันนี้ </span>'}<span class="${dir(+h.dayp.toFixed(1))}">${pc(h.dayp,1)}</span></span></span>
+    <span class="c-m"><span class="nm"><span class="a">${h.sym}</span>${tg}</span><span class="b nw">${px(h.p,h.ccy)} ${CLOSED?'':'<span class="wd">วันนี้ </span>'}<span class="${dir(+h.dpp.toFixed(1))}">${pc(h.dpp,1)}</span></span></span>
     <span class="c-m r"><span class="a">${bt(h.val)}</span><br><span class="b nw ${dir(h.pl)}" style="font-weight:500">${sb(h.pl)} (${pc(h.plp,1)})</span></span>
     ${ic('chev','chev')}</button>${on?expand(h):''}</li>`}).join('')}</ul></section>
   ${soldH(T)}`;
@@ -1225,15 +1258,17 @@ function vLevels(){const L=levelList(),el=$('#v-levels');
     ${x.p==null||x.s.k==='none'?'<div class="c-rail"></div>':`<div class="c-rail">${rail(x)}</div>`}
     <div class="acts">${x.p==null?`<button class="btn" style="width:auto;padding:0 12px" data-act="price" data-s="${x.sym}">ใส่ราคา</button>`:x.s.on?`<button class="btn hitb pri" ${at} aria-label="บันทึกการ${lab} ${x.sym}">${lab}</button>`:`<button class="btn txt buyb" ${at} aria-label="บันทึกการ${lab} ${x.sym}">${lab}</button>`}<button class="btn sq txt" data-lv="${x.sym}" aria-label="ตั้งจุดรับ ${x.sym}">${ic('edit')}</button></div></li>`};
   const grp=(n,s,a,y)=>a.length?`<h3 class="grp${y?' y':''}">${n} <span>${s}</span></h3><ul>${a.map(row).join('')}</ul>`:'';
-  el.innerHTML=`<section class="tray lv"><div class="th"><h2>ราคากับจุดที่ตั้งไว้</h2><button class="btn end" data-act="watch">${ic('plus')}เฝ้าดูเพิ่ม</button></div>
+  el.innerHTML=`<section class="tray lv"><div class="th"><h2>ราคากับจุดที่ตั้งไว้</h2><button class="btn sq end" data-act="alerts" aria-label="แจ้งเตือนเมื่อถึงจุดที่ตั้งไว้">${ic('bell')}</button><button class="btn" data-act="watch">${ic('plus')}เฝ้าดูเพิ่ม</button></div>
     <div class="hd" aria-hidden="true"><span>หุ้น</span><span class="r">ราคาล่าสุด</span><span class="r">จุดรับ</span><span class="c-s">สถานะ</span><span class="c-rail">ราคาห่างจากจุดรับแค่ไหน</span><span></span></div>
     ${grp('ถึงจุดที่ตั้งไว้',A.length+' ตัว',A,A.some(waiting))}${grp('ยังไม่ถึง',B.length+' ตัว'+(B.length>1?' เรียงจากใกล้ที่สุด':''),B)}${grp('ยังไม่มีราคา',N.length+' ตัว',N)}
     <div class="key"><span><i class="pt"></i>ราคาล่าสุด</span><span><i class="bz"></i>ช่วงรับซื้อ</span><span><i class="sz"></i>เกินเป้าขาย</span><span><i class="cz"></i>ต่ำกว่าจุดตัดขาดทุน</span></div></section>`}
 
-function vMoney(){const T=MD.T,el=$('#v-money'),Y={};if(!DB.div.length&&!DB.cash.length){el.innerHTML=blank('ยังไม่มีปันผลหรือเงินสด','จดเงินที่โอนเข้าพอร์ต แล้วจะเห็นเงินที่ยังไม่ได้ซื้อหุ้น','บันทึกเงินเข้า','data-act="cash"');return}
+function vMoney(){const T=MD.T,el=$('#v-money'),Y={},A=Core.divsAhead(state,HX.dv,TODAY);
+  const ahead=A.due.length||A.next.length?`<section class="tray"><div class="th"><h2>ปันผลที่น่าจะได้</h2></div><ul>${A.due.map(x=>`<li class="ah"><span><span class="sym">${x.sym}</span><small>ขึ้น XD ${td(x.ex)} · ${qn(x.n,4)} หุ้น × ${px(x.amt,'USD')}</small></span><b class="r">ราว ฿${nf(x.net*FX,2)}</b><span class="aa"><button class="btn" data-act="gotdiv" data-s="${x.sym}" data-ex="${x.ex}">ได้รับแล้ว</button><button class="btn txt" data-act="nodiv" data-s="${x.sym}" data-ex="${x.ex}">ไม่ได้รับ</button></span></li>`).join('')}${A.next.map(x=>`<li class="ah"><span><span class="sym">${x.sym}</span><small>รอบหน้าน่าจะขึ้น XD ราว ${td(x.ex)}</small></span><span class="r mut">${x.net*FX<.01?'ไม่ถึง 1 สตางค์':`ราว ฿${nf(x.net*FX,2)}`}</span></li>`).join('')}</ul><p class="bn" style="padding:10px var(--ip) 14px;border-top:1px solid var(--line)">ยอดหลังหักภาษี รอบหน้าคิดจากรอบที่ผ่านมา วันและยอดจริงอาจต่าง เงินมักเข้า 2 ถึง 5 สัปดาห์หลังขึ้น XD</p></section>`:'';
+  if(!DB.div.length&&!DB.cash.length&&!ahead){el.innerHTML=blank('ยังไม่มีปันผลหรือเงินสด','จดเงินที่โอนเข้าพอร์ต แล้วจะเห็นเงินที่ยังไม่ได้ซื้อหุ้น','บันทึกเงินเข้า','data-act="cash"');return}
   DB.div.forEach(d=>(Y[+d.date.slice(0,4)+543]??=[]).push(d));const ys=Object.keys(Y).sort((a,b)=>b-a),sum=(a,k)=>+a.reduce((s,d)=>s+d[k],0).toFixed(DP);
   el.innerHTML=`<div class="two"><div><section class="tray"><div class="th kopi"><div><h2>ปันผลที่ได้รับ</h2><small>ปีนี้ ${bt(sum(Y[+TODAY.slice(0,4)+543]||[],'net'))} หลังหักภาษี</small></div><button class="btn milk end" data-act="div">${ic('plus')}บันทึกปันผล</button></div>
-    ${ys.map(y=>`<h3 class="grp">${y} <span class="end">รับจริง ${bt(sum(Y[y],'net'))} · ภาษี ${bt(sum(Y[y],'taxb'))}</span></h3><ul>${Y[y].map(d=>`<li><button class="dvd" data-act="div" data-id="${d.id}"><span><span class="sym">${d.sym}</span><br><small>${td(d.date)} · ภาษี ${px(d.tax,d.ccy)}</small></span><span class="r"><b class="up">${sb(d.net)}</b>${d.ccy==='USD'?`<br><small>${px(d.gross-d.tax,d.ccy)}</small>`:''}</span>${ic('go')}</button></li>`).join('')}</ul>`).join('')||'<p class="wait">ยังไม่มีปันผลที่บันทึกไว้</p>'}</section>
+    ${ys.map(y=>`<h3 class="grp">${y} <span class="end">รับจริง ${bt(sum(Y[y],'net'))} · ภาษี ${bt(sum(Y[y],'taxb'))}</span></h3><ul>${Y[y].map(d=>`<li><button class="dvd" data-act="div" data-id="${d.id}"><span><span class="sym">${d.sym}</span><br><small>${td(d.date)} · ภาษี ${px(d.tax,d.ccy)}</small></span><span class="r"><b class="up">${sb(d.net)}</b>${d.ccy==='USD'?`<br><small>${px(d.gross-d.tax,d.ccy)}</small>`:''}</span>${ic('go')}</button></li>`).join('')}</ul>`).join('')||'<p class="wait">ยังไม่มีปันผลที่บันทึกไว้</p>'}</section>${ahead}
   <section class="tray"><div class="th"><h2>เงินเข้าและออก</h2><button class="btn end" data-act="cash">${ic('plus')}บันทึก</button></div>${DB.cash.length?'':'<p class="wait" style="padding-top:4px">จดเงินที่โอนเข้าพอร์ต แล้วจะเห็นเงินที่ยังไม่ได้ซื้อหุ้น</p>'}<ul>${DB.cash.map(c=>`<li><button class="dvd" data-act="cash" data-id="${c.id}"><span><span class="sym">${c.amt<0?'ถอนออกจากพอร์ต':'โอนเข้าพอร์ต'}</span><br><small>${td(c.date)}${c.note?' · '+esc(c.note):''}</small></span><b class="r">${sm(c.amt,c.ccy)}</b>${ic('go')}</button></li>`).join('')}</ul></section></div>
   ${T.hasCash?`<section class="paper"><div class="bill"><div class="bh">Kopikabu<h2>เงินสดที่เหลือ</h2>${td(TODAY)}${AT?' · ราคา '+AT:''}</div><dl><div class="bl"><dt>เป็นดอลลาร์</dt><dd>${T.cUSD<0?M:''}${px(T.cUSD,'USD')}</dd></div><div class="bl tot"><dt>เป็นเงินบาท</dt><dd>${bt(T.cUSDb)}</dd></div></dl><p class="bn" style="padding-top:6px">คิดที่ ฿${nf(FX,2)} ต่อ $1 ${FXAT}${T.cUSD<0?'<br>ติดลบแปลว่ายังจดเงินที่โอนเข้าไม่ครบ':''}</p></div></section>`:''}</div>`}
 function vAlloc(){const{H,T}=MD,el=$('#v-alloc');if(!H.length){el.innerHTML=blank('ยังไม่มีสัดส่วนให้ดู','บันทึกหุ้นตัวแรกก่อน แล้วจะเห็นว่าเงินอยู่ที่ไหนเท่าไร','บันทึกการซื้อ');return}
@@ -1392,6 +1427,36 @@ async function openChartLv(sym){sheetUp({title:`ระดับราคา ${sy
     return h+`<li><span><b>$${nf(l.value,2)}</b> <span class="b">${pc(l.dist,1)}</span><span class="b" style="display:block">${esc(why[0])}${why.length>1?` และอีก ${why.length-1} สูตร`:''}</span></span><span class="lva">${(sup?['buy','buy2','stop']:['sell']).map(k=>`<button type="button" class="btn${Math.abs((cur[k]||0)-l.value)<.006?' pri':''}" data-ap="${k}" data-v="${l.value}">${LVS[k]}</button>`).join('')}</span></li>`}).join('')}${crossed?'':now}</ul><p class="w" role="status" id="lvm" style="font-weight:500"></p>`}
 const LVN={buy:'จุดรับ',buy2:'จุดรับ 2',sell:'เป้าขาย',stop:'จุดตัดขาดทุน'},LVS={buy:'รับ',buy2:'รับ 2',sell:'เป้าขาย',stop:'ตัด'};
 
+/* ---------- เป้าหมาย ปันผลที่ได้ ---------- */
+function openGoal(){sheetUp({title:'เป้าหมายการเก็บ',focus:'m',body:fld('m','ซื้อหุ้นเดือนละ',{w:1,pre:'฿',v:SET.goalM||'',opt:1})+fld('v','มูลค่าพอร์ตที่อยากไปถึง',{w:1,pre:'฿',v:SET.goalV||'',opt:1})+'<p class="hint w">นับจากวันที่ซื้อและเงินที่จ่ายจริง รวมค่าคอม เว้นว่างช่องไหนไว้ก็ได้</p>',
+  save:()=>{const m=gnum('m'),v=gnum('v');return()=>change(s=>{s.settings.goalM=m;s.settings.goalV=v},'บันทึกเป้าหมายแล้ว')}})}
+function gotDiv(b){const x=Core.divsAhead(state,HX.dv,TODAY).due.find(x=>x.sym===b.dataset.s&&x.ex===b.dataset.ex);if(!x)return;openDiv(x.sym);['n','per'].forEach(k=>{gv(k).value=k==='n'?+x.n.toFixed(7):x.amt;gv(k).dispatchEvent(new Event('input',{bubbles:true}))})}
+
+/* ---------- แจ้งเตือน ---------- */
+const DEVICE=/iPhone|iPad/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)?'Android':/Mac/.test(navigator.userAgent)?'Mac':'คอมพิวเตอร์';
+const canPush=()=>!NATIVE&&'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window,subNow=async()=>{const r=await navigator.serviceWorker.getRegistration();return r?r.pushManager.getSubscription():null};
+const un64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function pushOff(){try{const s=await subNow();if(s){await rpc('push_remove',{p_key:syncKey,p_endpoint:s.endpoint}).catch(()=>{});await s.unsubscribe()}}catch(e){}ls.del(PUSHKEY)}
+/* เครื่องอาจเปลี่ยนที่อยู่รับข้อความเอง ส่งของล่าสุดขึ้นไปวันละครั้ง */
+async function pushKeep(){if(mode!=='cloud'||!canPush()||!ls.get(PUSHKEY)||ls.get(PUSHKEY)===TODAY)return;try{const s=await subNow();if(s){await rpc('push_save',{p_key:syncKey,p_sub:s.toJSON(),p_label:DEVICE});ls.set(PUSHKEY,TODAY)}}catch(e){}}
+async function openAlerts(){const has=Object.keys(state.targets).length,ios=/iPhone|iPad/.test(navigator.userAgent),app=navigator.standalone||matchMedia('(display-mode:standalone)').matches;
+  const say=t=>{const m=$('#almsg');if(m)m.textContent=t},body=!mode||mode!=='cloud'?'<p class="w">ต้องซิงก์เครื่องนี้ก่อน เพราะตัวที่คอยเช็คราคาใช้จุดรับจากข้อมูลที่ซิงก์ไว้</p><button type="button" class="btn pri w" data-tosync>ไปที่การซิงก์</button>'
+    :NATIVE?'<p class="w">แอปบน Mac ยังรับแจ้งเตือนไม่ได้ เปิดเมนูนี้ในแอปบนมือถือแทน จุดรับที่ตั้งในเครื่องนี้ใช้เตือนบนมือถือได้เลย</p>'
+    :ios&&!app?'<p class="w">บน iPhone ต้องเปิดจากไอคอนบนหน้าจอโฮมก่อน</p><ol class="w steps"><li>เปิดหน้านี้ใน Safari แล้วกดปุ่มแชร์</li><li>เลือก "เพิ่มไปยังหน้าจอโฮม"</li><li>เปิด Kopikabu จากไอคอน แล้วกลับมาที่เมนูนี้</li></ol>'
+    :!canPush()?'<p class="w">เบราว์เซอร์นี้รับแจ้งเตือนไม่ได้</p>'
+    :`<p class="w">แจ้งเตือนจะเด้งแม้ไม่ได้เปิดแอป เมื่อหุ้นถึงจุดรับ เป้าขาย หรือหลุดจุดตัดขาดทุนที่ตั้งไว้ และเมื่อหุ้นที่ถือขึ้น XD</p><div class="w" id="albtn"><button type="button" class="btn w" disabled>กำลังเช็ค</button></div><p class="hint w">เช็คราคาทุก 5 นาทีตอนตลาดเปิด${has?'':' ตอนนี้ยังไม่ได้ตั้งจุดรับของหุ้นตัวไหน ตั้งได้ในหน้าจุดรับ'}</p>`;
+  let pub='',others=0;const draw=async()=>{const b=$('#albtn');if(!b)return;const s=await subNow().catch(()=>null),on=!!s&&Notification.permission==='granted'&&!!ls.get(PUSHKEY);if(!$('#albtn'))return;
+    b.innerHTML=on?'<button type="button" class="btn pri w" data-al="test">ส่งแจ้งเตือนทดสอบ</button><button type="button" class="btn txt w" data-al="off">ปิดในเครื่องนี้</button>':`<button type="button" class="btn pri w" data-al="on"${pub?'':' disabled'}>เปิดแจ้งเตือนในเครื่องนี้</button>`;if(!on&&others)say(`เปิดไว้แล้วในเครื่องอื่น ${others} เครื่อง`)};
+  sheetUp({title:'แจ้งเตือน',body:body+'<p class="w" role="status" id="almsg" style="font-weight:500"></p>',click:async e=>{if(e.target.closest('[data-tosync]')){closeSheet();openSync();return}const b=e.target.closest('[data-al]');if(!b||b.disabled)return;const k=b.dataset.al;b.disabled=true;say('');
+    try{if(k==='on'){const ok=await Notification.requestPermission();if(ok!=='granted'){say('ยังไม่ได้อนุญาต เปิดได้ที่ การตั้งค่า → การแจ้งเตือน → Kopikabu');b.disabled=false;return}
+        const r=await navigator.serviceWorker.ready,old=await r.pushManager.getSubscription();if(old)await old.unsubscribe();const s=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:un64(pub)});
+        await rpc('push_save',{p_key:syncKey,p_sub:s.toJSON(),p_label:DEVICE});ls.set(PUSHKEY,TODAY);say('เปิดแล้ว ลองกดส่งทดสอบดู')}
+      if(k==='off'){await pushOff();others=0;say('ปิดในเครื่องนี้แล้ว')}
+      if(k==='test'){const ok=await rpc('push_test',{p_key:syncKey});say(ok?'ส่งแล้ว ควรเด้งภายในไม่กี่วินาที':'เพิ่งส่งไป รอสักครู่แล้วลองใหม่');setTimeout(()=>{const t=$('[data-al=test]');if(t)t.disabled=false},8000);return}
+      await draw()}catch(x){say('เปิดไม่สำเร็จ เช็คอินเทอร์เน็ตแล้วลองใหม่');b.disabled=false}}});
+  if($('#albtn'))try{const i=await rpc('push_info',{p_key:syncKey});pub=i.pub||'';const s=await subNow().catch(()=>null);others=i.subs.filter(x=>!s||x.endpoint!==s.endpoint).length;if(s&&!i.subs.some(x=>x.endpoint===s.endpoint))ls.del(PUSHKEY);await draw()}catch(e){await draw();say('ต่อเซิร์ฟเวอร์ไม่ได้ เช็คอินเทอร์เน็ตแล้วเปิดใหม่')}}
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{const g=e.data&&e.data.go;if(g&&V[g]&&!sheet)go(g)});
+
 /* ---------- ตั้งค่า สำรอง ซิงก์ ---------- */
 function openSettings(){const a=Core.autoFx(state);sheetUp({title:'ตั้งค่า',body:fld('fx','เรตดอลลาร์',{w:1,pre:'฿',suf:'ต่อ $1',v:SET.fxFix||'',at:`placeholder="อัตโนมัติ ${a?nf(a,2):''}"`,hint:'เว้นว่างไว้ แอปจะใช้เรตตลาดล่าสุดให้เอง'})
   +fld('fee','ค่าคอมต่อครั้ง',{suf:'%',v:SET.feeUS,hint:'ใช้เติมให้ตอนบันทึก แก้รายครั้งได้'})+fld('tax','ภาษีปันผล US',{suf:'%',v:SET.taxUS})+fld('ws','เตือนเมื่อหุ้นตัวเดียวเกิน',{suf:'%',v:SET.warnSym})+fld('wg','เตือนเมื่อกลุ่มเดียวเกิน',{suf:'%',v:SET.warnSec})
@@ -1402,15 +1467,17 @@ function download(name,text){const f=new File([text],name,{type:'application/jso
 function openBackup(){const json=JSON.stringify(state,null,1);let got=null;sheetUp({title:'สำรองข้อมูล',saveText:'แทนที่ข้อมูลตอนนี้',close:'ปิด',save:()=>{if(!got){$('#gmsg').textContent='เลือกไฟล์หรือวางข้อมูลก่อน';return false}
     const n=got;return()=>change(s=>{const x=Core.clone(n);['lots','dividends','cash','watch','targets','sectors','settings'].forEach(k=>s[k]=x[k])},`นำเข้าแล้ว ${countOf(n)}`)&&(refresh(true),loadHistory())},
   body:`<p class="w">ตอนนี้มี ${countOf(state)} ปันผล ${state.dividends.length} รายการ</p><button type="button" class="btn w" data-dl>${ic('save')}เก็บเป็นไฟล์</button><button type="button" class="btn txt w" data-cp>คัดลอกเป็นข้อความ</button>
-    <div class="w hr"></div><h3 class="w sub">กู้จากไฟล์ที่เคยสำรอง</h3><label class="btn w" style="cursor:pointer">เลือกไฟล์<input type="file" id="g-file" accept=".json,application/json,text/plain" class="sr"></label><textarea class="w" id="g-paste" rows="2" placeholder="หรือวางข้อความที่คัดลอกไว้" aria-label="วางข้อความที่คัดลอกไว้"></textarea><p class="w" role="status" id="gmsg" style="font-weight:500"></p>`,
-  click:e=>{if(e.target.closest('[data-dl]'))download(`kopikabu-${today()}.json`,json);const b=e.target.closest('[data-cp]');if(b)copy(json,b)},
+    <p class="hint w">${mode==='cloud'?'ระบบเก็บสำเนาให้เองทุกวันที่มีการแก้ไข ย้อนหลัง 90 วัน':'เครื่องนี้ยังไม่ได้ซิงก์ จึงไม่มีสำเนาอัตโนมัติ'}</p><div class="w hr"></div><div class="w" id="gbk"></div><h3 class="w sub">กู้จากไฟล์ที่เคยสำรอง</h3><label class="btn w" style="cursor:pointer">เลือกไฟล์<input type="file" id="g-file" accept=".json,application/json,text/plain" class="sr"></label><textarea class="w" id="g-paste" rows="2" placeholder="หรือวางข้อความที่คัดลอกไว้" aria-label="วางข้อความที่คัดลอกไว้"></textarea><p class="w" role="status" id="gmsg" style="font-weight:500"></p>`,
+  click:async e=>{if(e.target.closest('[data-dl]'))download(`kopikabu-${today()}.json`,json);const b=e.target.closest('[data-cp]');if(b)copy(json,b);
+    const k=e.target.closest('[data-bk]');if(k){const m=$('#gmsg');m.textContent='กำลังเปิดสำเนา';try{const r=await rpc('backup_get',{p_key:syncKey,p_id:+k.dataset.bk});if(!r||!$('#gmsg'))throw 0;got=Core.normalize({...r,isSample:false});dirty=true;gen.querySelectorAll('[data-bk]').forEach(x=>x.classList.toggle('pri',x===k));m.textContent=`สำเนานี้มี ${countOf(got)} กดปุ่มข้างล่างเพื่อแทนที่ข้อมูลตอนนี้`}catch(x){m.textContent='เปิดสำเนาไม่ได้ เช็คอินเทอร์เน็ตแล้วลองใหม่'}}},
   input:async k=>{if(!k)return;let t='';if(k==='file'){const f=gv('file').files[0];if(!f)return;t=await f.text()}else t=gv('paste').value.trim();got=null;const m=$('#gmsg');if(!t){m.textContent='';dirty=false;return}
-    const r=parse(t,null);if(!r||!Array.isArray(r.lots)){m.textContent='นี่ไม่ใช่ข้อมูลสำรองของ Kopikabu ยังไม่ได้เปลี่ยนอะไร';return}got=Core.normalize({...r,isSample:false});m.textContent=`ในไฟล์มี ${countOf(got)} กดปุ่มข้างล่างเพื่อแทนที่ข้อมูลตอนนี้`}})}
+    const r=parse(t,null);if(!r||!Array.isArray(r.lots)){m.textContent='นี่ไม่ใช่ข้อมูลสำรองของ Kopikabu ยังไม่ได้เปลี่ยนอะไร';return}got=Core.normalize({...r,isSample:false});m.textContent=`ในไฟล์มี ${countOf(got)} กดปุ่มข้างล่างเพื่อแทนที่ข้อมูลตอนนี้`}});
+  if(mode==='cloud')rpc('backup_list',{p_key:syncKey}).then(a=>{const e=$('#gbk');if(!e||!a.length)return;e.innerHTML=`<h3 class="sub">กู้จากสำเนาอัตโนมัติ</h3><ul class="bks">${a.slice(0,14).map(x=>`<li><span>${hm(x.at)}<small>ซื้อ ${x.lots} รายการ เฝ้าดู ${x.watch} ตัว</small></span><button type="button" class="btn" data-bk="${+x.id}">เลือก</button></li>`).join('')}</ul>`}).catch(()=>{})}
 function copy(t,b){const o=b.textContent,ok=()=>{b.textContent='คัดลอกแล้ว';setTimeout(()=>b.textContent=o,2000)};(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(ok,()=>window.prompt('คัดลอกข้อความนี้',t))}
 const loadScript=(src,sri)=>new Promise((y,n)=>{const e=document.createElement('script');e.src=src;e.integrity=sri;e.crossOrigin='anonymous';e.onload=y;e.onerror=n;document.head.append(e)});
 function openSync(){if(mode==='cloud'){sheetUp({title:'ใช้กับเครื่องอื่น',body:`<p class="w">สแกนด้วยกล้องมือถือครั้งเดียว พอร์ตจะตรงกันทุกเครื่องโดยไม่ต้องล็อกอิน</p><div class="w qr" id="qr" hidden></div><button type="button" class="btn pri w" data-cp>คัดลอกลิงก์ส่วนตัว</button>
     <p class="w hint">ใครมีลิงก์นี้จะเห็นและแก้พอร์ตได้ อย่าส่งให้คนอื่น ถ้าติดตั้งเป็นแอปบน iPhone ให้เปิดแอป เข้าเมนูใช้กับเครื่องอื่น แล้ววางลิงก์นี้</p><div class="w hr"></div><button type="button" class="btn w" data-off>เลิกซิงก์เครื่องนี้</button><p class="w hint">ข้อมูลที่ซิงก์ไว้และข้อมูลในเครื่องนี้ยังอยู่ครบ</p>`,
-    click:e=>{const b=e.target.closest('[data-cp]');if(b)copy(syncLink(),b);if(e.target.closest('[data-off]')){clearTimeout(saveTimer);saveTimer=null;ls.del(SYNCKEY);setBase(null);syncKey='';mode='local';setChip('local','เก็บในเครื่องนี้');closeSheet();toast('เลิกซิงก์เครื่องนี้แล้ว')}}});
+    click:e=>{const b=e.target.closest('[data-cp]');if(b)copy(syncLink(),b);if(e.target.closest('[data-off]')){pushOff();clearTimeout(saveTimer);saveTimer=null;ls.del(SYNCKEY);setBase(null);syncKey='';mode='local';setChip('local','เก็บในเครื่องนี้');closeSheet();toast('เลิกซิงก์เครื่องนี้แล้ว')}}});
     (window.qrcode?Promise.resolve():loadScript(QRLIB,QRSRI)).then(()=>{const b=$('#qr');if(!b||!syncKey)return;const q=window.qrcode(0,'M');q.addData(syncLink());q.make();b.innerHTML=q.createSvgTag({scalable:true,margin:0});b.hidden=false}).catch(()=>{});return}
   sheetUp({title:'ใช้กับเครื่องอื่น',saveText:'เริ่มซิงก์',focus:'l',body:`<p class="w">ตอนนี้ข้อมูลอยู่ในเบราว์เซอร์นี้อย่างเดียว ถ้ามีเครื่องที่ซิงก์อยู่แล้ว ให้เปิดเมนูนี้ในเครื่องนั้นแล้วคัดลอกลิงก์มาวาง</p>`+fld('l','ลิงก์ส่วนตัว',{w:1,text:1,at:'autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://…/#sync=…"'}),
     save:()=>{const k=keyFrom(gv('l').value);if(!k)return gerr('l','ลิงก์ไม่ครบ ลองคัดลอกใหม่ทั้งลิงก์');return()=>setTimeout(()=>pairDevice(k),80)}})}
@@ -1422,7 +1489,7 @@ function openSplit(i){const x=MD.splits[i];if(!x)return;const L=x.ids.map(id=>st
 const NATIVE=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.slip;
 let SL=[],slBusy=false;
 const b64=f=>new Promise((y,n)=>{const r=new FileReader();r.onload=()=>y(String(r.result).split(',')[1]||'');r.onerror=n;r.readAsDataURL(f)});
-async function dayClose(sym,d){if(!HX.s[sym]){try{const j=await(await fetch('/api/history?symbols='+encodeURIComponent(sym),{signal:AbortSignal.timeout(12000)})).json();if((j.series||{})[sym]){HX.s[sym]=j.series[sym];if(j.splits&&j.splits[sym])HX.sp[sym]=j.splits[sym]}}catch(e){}}return Core.onDay(HX.s[sym],d)}
+async function dayClose(sym,d){if(!HX.s[sym]){try{const j=await(await fetch('/api/history?symbols='+encodeURIComponent(sym),{signal:AbortSignal.timeout(12000)})).json();if((j.series||{})[sym]){HX.s[sym]=j.series[sym];if(j.splits&&j.splits[sym])HX.sp[sym]=j.splits[sym];if(j.divs&&j.divs[sym])HX.dv[sym]=j.divs[sym]}}catch(e){}}return Core.onDay(HX.s[sym],d)}
 let TW=null;
 async function reader(){if(!window.Tesseract)await new Promise((y,n)=>{const e=document.createElement('script');e.src='/ocr/tesseract.min.js';e.onload=y;e.onerror=n;document.head.append(e)});
   return TW||(TW=await Tesseract.createWorker('tha+eng',1,{workerPath:'/ocr/worker.min.js',corePath:'/ocr/core.js',langPath:location.origin+'/ocr',workerBlobURL:false,cacheMethod:'none'}))}
@@ -1486,7 +1553,7 @@ addEventListener('dragover',e=>{if([...(e.dataTransfer||{}).types||[]].includes(
 addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dropping')});
 addEventListener('drop',e=>{document.body.classList.remove('dropping');if(e.dataTransfer&&e.dataTransfer.files.length){e.preventDefault();addSlips(e.dataTransfer.files)}});
 addEventListener('paste',e=>{const f=e.clipboardData&&e.clipboardData.files;if(f&&f.length){e.preventDefault();addSlips(f)}});
-const ACT={slip:()=>{if(sheet&&!dirty)closeSheet();SL=slBusy?SL:[];slipSheet()},split:b=>openSplit(+b.dataset.i),sync:openSync,backup:openBackup,settings:openSettings,watch:openWatch,cash:b=>openCash(b.dataset.id),div:b=>openDiv(b.dataset.s||'',b.dataset.id),sell:b=>openSell(b.dataset.s),editsale:b=>openSell('',{key:b.dataset.id}),
+const ACT={alerts:openAlerts,goal:openGoal,gotdiv:gotDiv,nodiv:b=>{const k=b.dataset.s+' '+b.dataset.ex;change(s=>{s.settings.divskip={...s.settings.divskip,[k]:1}},'เอาออกจากรายการแล้ว')},slip:()=>{if(sheet&&!dirty)closeSheet();SL=slBusy?SL:[];slipSheet()},split:b=>openSplit(+b.dataset.i),sync:openSync,backup:openBackup,settings:openSettings,watch:openWatch,cash:b=>openCash(b.dataset.id),div:b=>openDiv(b.dataset.s||'',b.dataset.id),sell:b=>openSell(b.dataset.s),editsale:b=>openSell('',{key:b.dataset.id}),
   unsell:b=>{const x=DB.sold.find(s=>s.key===b.dataset.id);if(x)change(s=>Core.unsell(s,x.key),`ยกเลิกการขาย ${x.sym} แล้ว หุ้นกลับเข้าพอร์ต`)},price:b=>openPrice(b.dataset.s||open_),chartlv:b=>openChartLv(b.dataset.s||open_),sector:b=>openSector(b.dataset.s||open_),sdiv:()=>openDiv(open_),
   fxfix:()=>{const a=MD.fxBad.map(x=>[x.l.id,x.m]);change(s=>a.forEach(([i,m])=>{const l=s.lots.find(l=>l.id===i);if(l){l.fxBuy=+m.toFixed(2);l.fxOk=true}}),'ใช้เรตตลาดของวันที่ซื้อแล้ว')},
   fxkeep:()=>{const a=MD.fxBad.map(x=>x.l.id);change(s=>a.forEach(i=>{const l=s.lots.find(l=>l.id===i);if(l)l.fxOk=true}),'ใช้เรต 36.20 ต่อไป')}};
@@ -1558,7 +1625,7 @@ lvd.addEventListener('click',e=>{const s=LS&&LS.sym;if(e.target.closest('[data-l
 /* ================= BOOT ================= */
 render();theme();wideQ.addEventListener('change',vHome);document.fonts&&document.fonts.ready.then(fillH);route();setChip('local','เก็บในเครื่องนี้');
 addEventListener('hashchange',()=>{const k=keyFrom(location.hash);if(k){history.replaceState(null,'',location.pathname);if(k!==syncKey)pairDevice(k);return}route()});
-initCloud().catch(()=>{}).then(()=>{refresh(true);setInterval(tick,3e4);setInterval(()=>{if(document.visibilityState==='visible'&&!sheet)pullCloud()},3e4)});
+initCloud().catch(()=>{}).then(()=>{refresh(true);pushKeep();setInterval(tick,3e4);setInterval(()=>{if(document.visibilityState==='visible'&&!sheet)pullCloud()},3e4)});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){pullCloud();tick()}});addEventListener('online',()=>{pullCloud();tick()});
 
 })();</script>

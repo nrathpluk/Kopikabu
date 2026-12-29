@@ -1,14 +1,21 @@
 // ราคาปิดรายวันย้อนหลังและการแตกหุ้น (Yahoo Finance)
 //   หุ้น US: 1 ปี + รายการแตกหุ้นย้อนหลัง 10 ปี
 //   THB=X (เรต ฿/$) และ SPY.TR (กองทุน SPY รวมปันผล ใช้แทน S&P 500): 10 ปี
-// GET /api/history?symbols=NVDA,THB=X → { series: { NVDA: [["2026-01-02", 188.9], …] }, splits: { NVDA: [["2024-06-10", 10]] }, errors }
+// GET /api/history?symbols=NVDA,THB=X → { series: { NVDA: [["2026-01-02", 188.9], …] }, splits: { NVDA: [["2024-06-10", 10]] }, divs: { NVDA: [["2026-09-11", 0.01]] }, errors }
 
 const YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/";
 const FX = "THB=X", BX = "SPY.TR";
 
-async function chart(sym, query) {
+async function chart(sym, query, again = true) {
+  try { return await ask(sym, query); } catch (e) {
+    // ช้าหรือสะดุดชั่วคราว ลองอีกครั้งเดียว ถ้าไม่มีหุ้นนี้จริงไม่ต้องลอง
+    if (!again || /_404|no_data/.test(e.message)) throw e;
+    return chart(sym, query, false);
+  }
+}
+async function ask(sym, query) {
   const r = await fetch(`${YAHOO}${encodeURIComponent(sym)}?${query}`, {
-    signal: AbortSignal.timeout(7000),
+    signal: AbortSignal.timeout(5500),
     headers: { "user-agent": "Mozilla/5.0", accept: "application/json" },
   });
   if (!r.ok) throw new Error("yahoo_" + r.status);
@@ -32,13 +39,16 @@ async function series(sym) {
   return [...m.entries()];
 }
 
-async function splits(sym) {
-  const res = await chart(sym.replace(/\./g, "-"), "interval=3mo&range=10y&events=split");
+// รายการแตกหุ้นย้อนหลัง 10 ปี และปันผล 2 ปีล่าสุด (วันที่ = วันขึ้น XD)
+async function events(sym) {
+  const res = await chart(sym.replace(/\./g, "-"), "interval=3mo&range=10y&events=div%2Csplit");
   const day = dayIn(res.meta.exchangeTimezoneName);
-  return Object.values((res.events && res.events.splits) || {})
-    .filter((x) => x.numerator > 0 && x.denominator > 0)
-    .map((x) => [day(x.date), x.numerator / x.denominator])
-    .sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  const all = (k) => Object.values((res.events && res.events[k]) || {}), by = (a, b) => (a[0] < b[0] ? -1 : 1);
+  const from = new Date(Date.now() - 730 * 864e5).toISOString().slice(0, 10);
+  return {
+    splits: all("splits").filter((x) => x.numerator > 0 && x.denominator > 0).map((x) => [day(x.date), x.numerator / x.denominator]).sort(by),
+    divs: all("dividends").filter((x) => x.amount > 0).map((x) => [day(x.date), +x.amount.toFixed(6)]).filter((x) => x[0] > from).sort(by),
+  };
 }
 
 module.exports = async (req, res) => {
@@ -51,15 +61,15 @@ module.exports = async (req, res) => {
     res.status(400).json({ error: "ต้องส่งพารามิเตอร์ symbols เช่น ?symbols=NVDA" });
     return;
   }
-  const out = {}, sp = {}, errors = {};
+  const out = {}, sp = {}, dv = {}, errors = {};
   await Promise.all(symbols.map(async (s) => {
     try {
-      const [a, b] = await Promise.all([series(s), s === FX || s === BX ? null : splits(s).catch(() => null)]);
+      const [a, b] = await Promise.all([series(s), s === FX || s === BX ? null : events(s).catch(() => null)]);
       out[s] = a;
-      if (b) sp[s] = b;
+      if (b) { sp[s] = b.splits; dv[s] = b.divs; }
     } catch (e) { errors[s] = String((e && e.message) || e); }
   }));
   res.setHeader("cache-control", Object.keys(errors).length
     ? "public, s-maxage=60" : "public, s-maxage=1800, stale-while-revalidate=86400");
-  res.status(200).json({ series: out, splits: sp, errors });
+  res.status(200).json({ series: out, splits: sp, divs: dv, errors });
 };
