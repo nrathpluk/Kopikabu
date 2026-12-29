@@ -10,6 +10,7 @@ const TOL = 0.018;    // ราคาห่างกันไม่เกิน 
 
 async function bars(sym) {
   const r = await fetch(`${YAHOO}${encodeURIComponent(sym)}?interval=1d&range=1y`, {
+    signal: AbortSignal.timeout(7000),
     headers: { "user-agent": "Mozilla/5.0", accept: "application/json" },
   });
   if (!r.ok) throw new Error("yahoo_" + r.status);
@@ -51,8 +52,8 @@ function swingLevels(bs) {
     let isLow = true, isHigh = true;
     for (let j = i - K; j <= i + K && (isLow || isHigh); j++) {
       if (j === i) continue;
-      if (bs[j].l < bs[i].l) isLow = false;
-      if (bs[j].h > bs[i].h) isHigh = false;
+      if (bs[j].l < bs[i].l || (j < i && bs[j].l === bs[i].l)) isLow = false; // ราคาเท่ากันติดกันนับครั้งเดียว
+      if (bs[j].h > bs[i].h || (j < i && bs[j].h === bs[i].h)) isHigh = false;
     }
     if (isLow) lows.push({ v: bs[i].l, t: bs[i].t });
     if (isHigh) highs.push({ v: bs[i].h, t: bs[i].t });
@@ -114,8 +115,13 @@ module.exports = async (req, res) => {
         })
       );
     };
-    if (weeks.length >= 2) add(pivotsOf(weeks[weeks.length - 2]), "รายสัปดาห์");
-    if (months.length >= 2) add(pivotsOf(months[months.length - 2]), "รายเดือน");
+    // ใช้ช่วงล่าสุดที่จบแล้วจริง: เสาร์อาทิตย์ถือว่าสัปดาห์ล่าสุดจบแล้ว และเดือนจบเมื่อขึ้นเดือนใหม่
+    const now = new Date(Date.now() - 5 * 36e5), last = new Date(bs[bs.length - 1].t), wd = now.getUTCDay();
+    const weekDone = wd === 0 || wd === 6 || now - last > 4 * 864e5 || (wd > 0 && wd < last.getUTCDay());
+    const monthDone = now.toISOString().slice(0, 7) !== last.toISOString().slice(0, 7);
+    const w = weeks[weeks.length - (weekDone ? 1 : 2)], m = months[months.length - (monthDone ? 1 : 2)];
+    if (w) add(pivotsOf(w), "รายสัปดาห์");
+    if (m) add(pivotsOf(m), "รายเดือน");
 
     // ระดับที่ราคาทะลุขึ้นมาแล้วถือเป็นแนวรับ ที่ยังอยู่เหนือราคาถือเป็นแนวต้าน
     // จัดประเภทตามตำแหน่งจริงเทียบราคาปัจจุบัน ไม่ใช่ตามที่มาของจุด

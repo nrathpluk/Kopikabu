@@ -5,7 +5,7 @@
 
 const YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/";
 const FINNHUB = "https://finnhub.io/api/v1/quote";
-const FX = "THB=X";
+const FX = "THB=X", BX = "SPY.TR"; // BX = กองทุน SPY ใช้เทียบ S&P 500
 const iso = (sec) => new Date(sec > 0 ? sec * 1000 : Date.now()).toISOString();
 
 function readKey() {
@@ -16,8 +16,9 @@ function readKey() {
 // ราคาปิดก่อนหน้า = แท่งสุดท้ายที่วันที่อยู่ก่อนวันของราคาล่าสุด
 // (chartPreviousClose ของ Yahoo คือราคาก่อนช่วงที่ขอทั้งช่วง ไม่ใช่ของเมื่อวาน)
 function prevClose(res) {
-  const m = res.meta, off = m.gmtoffset || 0;
-  const day = (t) => new Date((t + off) * 1000).toISOString().slice(0, 10);
+  const m = res.meta;
+  const f = new Intl.DateTimeFormat("en-CA", { timeZone: m.exchangeTimezoneName || "UTC", year: "numeric", month: "2-digit", day: "2-digit" });
+  const day = (t) => f.format(new Date(t * 1000));
   const now = day(m.regularMarketTime);
   const c = (((res.indicators || {}).quote || [])[0] || {}).close || [];
   const t = res.timestamp || [];
@@ -27,6 +28,7 @@ function prevClose(res) {
 
 async function yahoo(sym, src) {
   const r = await fetch(`${YAHOO}${encodeURIComponent(sym)}?interval=1d&range=10d`, {
+    signal: AbortSignal.timeout(7000),
     headers: { "user-agent": "Mozilla/5.0", accept: "application/json" },
   });
   if (!r.ok) throw new Error("yahoo_" + r.status);
@@ -46,7 +48,7 @@ async function yahoo(sym, src) {
 }
 
 async function finnhub(sym, key) {
-  const r = await fetch(`${FINNHUB}?symbol=${encodeURIComponent(sym)}&token=${key}`);
+  const r = await fetch(`${FINNHUB}?symbol=${encodeURIComponent(sym)}&token=${key}`, { signal: AbortSignal.timeout(5000) });
   if (!r.ok) throw new Error("finnhub_" + r.status);
   const j = await r.json();
   if (!(j.c > 0)) throw new Error("no_price");
@@ -78,7 +80,7 @@ module.exports = async (req, res) => {
   await Promise.all(
     symbols.map(async (sym) => {
       try {
-        quotes[sym] = sym === FX ? await yahoo(FX, "fx") : await us(sym, key);
+        quotes[sym] = sym === FX ? await yahoo(FX, "fx") : await us(sym === BX ? "SPY" : sym, key);
       } catch (e) {
         errors[sym] = String((e && e.message) || e);
       }

@@ -537,6 +537,8 @@ dialog::backdrop{background:rgb(20 12 8/.58)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.arrive{animation-timing-function:steps(1)}.spin .ic{animation-duration:2.4s}}
 
 /* ---------- ฟอร์มทั่วไป ---------- */
+.vs{border-top:1px solid var(--line);padding:12px var(--ip) 14px;font-size:14px;color:var(--ink-2);line-height:1.55;text-wrap:pretty}.vs dl{margin:4px 0 2px;max-width:460px}.vs .b{margin-top:4px}
+#twr{display:inline}
 [hidden]{display:none!important}
 #f-sym,#g-s{text-transform:uppercase}#g-s::placeholder{text-transform:none}
 .inp input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;text-align:left}.inp input::-webkit-date-and-time-value{text-align:left}
@@ -694,7 +696,7 @@ button.sync{text-align:left}button.sync:hover{color:var(--ink)}
 <script>
 /* ================= CORE: ข้อมูลและสูตรทั้งหมด ไม่แตะหน้าจอ (ทดสอบด้วย node test/core.test.mjs) ================= */
 const Core=(()=>{
-const DAY=864e5, FXS='THB=X', VER=5, OLD_FX=36.2;
+const DAY=864e5, FXS='THB=X', BX='SPY.TR', VER=5, OLD_FX=36.2;
 const uid=()=>Math.random().toString(36).slice(2,10);
 const clone=v=>JSON.parse(JSON.stringify(v));
 const pos=v=>+v>0?+v:0;
@@ -718,7 +720,7 @@ function normalize(s){
   const out={v:VER,isSample:false,updatedAt:s.updatedAt||new Date().toISOString(),settings:set,
     lots:arr(s.lots).filter(l=>l&&symOf(l.symbol)).map(l=>{
       const o={id:id(l.id),symbol:symOf(l.symbol),ccy:ccy(l.ccy),qty:pos(l.qty),price:pos(l.price),date:date(l.date),note:note(l.note),status:l.status==='closed'?'closed':'open'},us=o.ccy==='USD';
-      if(us)o.fxBuy=pos(l.fxBuy)||fxDef;if(l.fxOk)o.fxOk=true;if(l.fee!=null&&+l.fee>=0)o.fee=+l.fee;if(l.from)o.from=id(l.from);
+      if(us)o.fxBuy=pos(l.fxBuy)||fxDef;if(l.fxOk)o.fxOk=true;if(l.fee!=null&&+l.fee>=0)o.fee=+l.fee;if(l.from)o.from=id(l.from);if(isDate(l.adj))o.adj=l.adj;
       if(o.status==='closed'){o.sellPrice=pos(l.sellPrice);o.sellDate=date(l.sellDate);if(us)o.fxSell=pos(l.fxSell)||fxDef;if(l.sellFee!=null&&+l.sellFee>=0)o.sellFee=+l.sellFee;if(l.sellId)o.sellId=id(l.sellId)}
       return o}),
     prices:obj(s.prices),
@@ -785,15 +787,24 @@ function unsell(s,key){saleLots(s,key).forEach(l=>{['sellPrice','sellDate','fxSe
   const p=l.from&&s.lots.find(x=>x.id===l.from&&x.status==='open'&&x.price===l.price&&x.date===l.date&&x.fxBuy===l.fxBuy);
   if(p){p.qty=+(p.qty+l.qty).toFixed(9);if(p.fee!=null||l.fee!=null)p.fee=(p.fee||0)+(l.fee||0);s.lots=s.lots.filter(x=>x!==l)}else delete l.from})}
 
+/* ---------- แตกหุ้น ---------- */
+/* การแตกหุ้นหลังวันซื้อที่ยังไม่ได้ปรับจำนวน  SP={NVDA:[[วันที่,อัตราส่วน],…]} */
+function splitsDue(s,SP,today){const out={};s.lots.forEach(l=>{if(l.status!=='open'||l.ccy!=='USD')return;(SP[l.symbol]||[]).forEach(([d,k])=>{if(d>l.date&&d<=today&&d>(l.adj||'')){const o=out[l.symbol+d]??={sym:l.symbol,date:d,ratio:k,ids:[]};o.ids.push(l.id)}})});
+  return Object.values(out).sort((a,b)=>a.date.localeCompare(b.date))}
+/* เงินที่จ่ายเท่าเดิม จำนวนคูณ ราคาหาร จุดที่ตั้งไว้ปรับเฉพาะเมื่อยังเป็นราคาก่อนแตก */
+function applySplit(s,sp,price){sp.ids.forEach(i=>{const l=s.lots.find(l=>l.id===i&&l.status==='open');if(!l||sp.date<=(l.adj||''))return;l.qty=+(l.qty*sp.ratio).toFixed(9);l.price=l.price/sp.ratio;l.adj=sp.date});
+  const t=s.targets[sp.sym];if(t&&price)Object.keys(t).forEach(k=>{if(Math.abs(Math.log(t[k]/sp.ratio/price))<Math.abs(Math.log(t[k]/price)))t[k]=+(t[k]/sp.ratio).toFixed(4)})}
+
 /* ---------- เวลาตลาด ---------- */
 const HOL=new Set('2027-01-01 2027-01-18 2027-02-15 2027-03-26 2027-05-31 2027-06-18 2027-07-05 2027-09-06 2027-11-25 2027-12-24 2028-01-17 2028-02-21 2028-04-14 2028-05-29 2028-06-19 2028-07-04 2028-09-04 2028-11-23 2028-12-25'.split(' '));
+const HALF=new Set('2027-11-26 2028-07-03 2028-11-24'.split(' ')),endOf=d=>HALF.has(d)?780:960;
 const tradeDay=d=>{const w=new Date(d).getUTCDay();return w>0&&w<6&&!HOL.has(d)};
 /* เวลาเปิด/ปิดของวันหนึ่งเป็นเวลาจริง (จัดการเวลาออมแสงของนิวยอร์กให้) */
 function at(d,min){let t=Date.parse(d+'T00:00:00Z')+(min+300)*6e4;t-=(ny(t).m-min)*6e4;return t}
-function market(now){const n=ny(now);const open=tradeDay(n.d)&&n.m>=570&&n.m<960;if(open)return{open,next:at(n.d,960)};
+function market(now){const n=ny(now);const open=tradeDay(n.d)&&n.m>=570&&n.m<endOf(n.d);if(open)return{open,next:at(n.d,endOf(n.d))};
   let d=n.d;if(!tradeDay(d)||n.m>=570)do{d=new Date(Date.parse(d)+DAY).toISOString().slice(0,10)}while(!tradeDay(d));
-  let p=n.d;if(!tradeDay(p)||n.m<960)do{p=new Date(Date.parse(p)-DAY).toISOString().slice(0,10)}while(!tradeDay(p));
-  return{open,next:at(d,570),last:at(p,960)}}
+  let p=n.d;if(!tradeDay(p)||n.m<endOf(p))do{p=new Date(Date.parse(p)-DAY).toISOString().slice(0,10)}while(!tradeDay(p));
+  return{open,next:at(d,570),last:at(p,endOf(p))}}
 
 /* ---------- สูตร ---------- */
 const autoFx=s=>pos((s.prices[FXS]||{}).price);
@@ -803,7 +814,7 @@ function xirr(fl,today){if(!fl.length)return null;const t0=Math.min(...fl.map(f=
   const f=r=>fl.reduce((a,[d,v])=>a+v/(1+r)**((Date.parse(d)-t0)/31557600000),0);if(f(lo)*f(hi)>0)return null;
   for(let i=0;i<90;i++){const r=(lo+hi)/2;f(r)>0?lo=r:hi=r}return lo*100}
 /* แปลงข้อมูลดิบ + ราคาย้อนหลัง เป็นทุกตัวเลขที่หน้าจอใช้  HX={NVDA:[[วันที่,ราคาปิด],…],'THB=X':[…]} */
-function build(s,HX,now=Date.now()){
+function build(s,HX,now=Date.now(),SP={}){
   const set=s.settings,rate=Math.max(0,+set.feeUS||0)/100,FX=fxNow(s),TODAY=nyDate(now),q=s.prices,fixed=!!pos(set.fxFix);
   const fq=q[FXS]||{},FXP=fixed||!autoFx(s)?FX:pos(fq.prev)||FX;
   const fee=(l,p,f)=>f!=null?f:l.qty*p*(l.ccy==='USD'?rate:0);
@@ -824,15 +835,22 @@ function build(s,HX,now=Date.now()){
     const [p,pv,pd]=PX[h.sym]||[h.lots[0].price,h.lots[0].price,TODAY];
     h.p=p;h.pv=pv;h.qty=+h.lots.reduce((a,l)=>a+l.qty,0).toFixed(9);h.cN=h.lots.reduce((a,l)=>a+costN(l),0);h.avg=h.cN/h.qty;h.be=h.avg/(1-(h.ccy==='USD'?rate:0));
     h.val=R(h.qty*p*fx);h.cost=R(h.lots.reduce((a,l)=>a+costB(l),0));h.pl=R(h.val-h.cost);h.plp=h.cost?h.pl/h.cost*100:0;
-    /* หุ้นที่ซื้อในรอบนี้นับจากราคาที่จ่าย ไม่ใช่ราคาปิดก่อนหน้า */
-    h.day=R(h.lots.reduce((a,l)=>a+l.qty*(p-(l.date>=pd?l.price:pv)),0)*fx);h.dayp=(p/pv-1)*100;h.nplp=(h.qty*p/h.cN-1)*100;
+    /* กำไรรอบนี้: หุ้นเดิมนับจากราคาปิดก่อนหน้า หุ้นที่ซื้อในรอบนี้นับจากราคาที่จ่าย
+       ผลจากค่าเงินแยกไว้ต่างหาก สองส่วนรวมกันเท่ากับมูลค่าที่เปลี่ยนไปพอดี */
+    const cur=pd===SES,b0=l=>l.date>=pd?l.price:pv,f0=l=>h.ccy!=='USD'?1:l.date>=pd?l.fx:FXP;
+    h.base=cur?h.lots.reduce((a,l)=>a+l.qty*b0(l),0)*fx:h.qty*p*fx;h.day=cur?R(h.qty*p*fx-h.base):0;h.dpp=h.base?h.day/h.base*100:0;
+    h.fxd=h.lots.reduce((a,l)=>a+l.qty*(cur?b0(l):p)*(fx-f0(l)),0);h.dayp=cur?(p/pv-1)*100:0;h.nplp=(h.qty*p/h.cN-1)*100;
     h.fxe=h.ccy==='USD'?R(h.lots.reduce((a,l)=>a+costN(l)*(FX-l.fx),0)):0;
-    h.first=h.lots.at(-1).date;const D=div.filter(d=>d.sym===h.sym&&d.date>=h.first);h.div=R(D.reduce((a,d)=>a+d.net,0));
-    h.irr=xirr([...h.lots.map(l=>[l.date,-costB(l)]),...D.map(d=>[d.date,d.net]),[TODAY,h.val]],TODAY);return h}).sort((a,b)=>b.val-a.val);
+    h.beB=h.cost/(h.qty*fx*(1-(h.ccy==='USD'?rate:0)));
+    /* ผลตอบแทนต่อปีของหุ้นตัวนี้นับทุกครั้งที่ซื้อ ขาย และปันผล ไม่ใช่เฉพาะส่วนที่ยังถือ */
+    h.first=h.lots.at(-1).date;const D=div.filter(d=>d.sym===h.sym),C=closed.filter(l=>l.sym===h.sym);h.div=R(D.reduce((a,d)=>a+d.net,0));
+    h.irr=xirr([...h.lots.map(l=>[l.date,-costB(l)]),...C.flatMap(l=>[[l.date,-costB(l)],[l.sdate,netB(l)]]),...D.map(d=>[d.date,d.net]),[TODAY,h.val]],TODAY);return h}).sort((a,b)=>b.val-a.val);
   const S=k=>R(H.reduce((a,h)=>a+h[k],0)),T={val:S('val'),cost:S('cost'),fxe:S('fxe')};
-  T.day=R(S('day')+closed.filter(l=>PX[l.sym]&&l.sdate===SES).reduce((a,l)=>a+l.qty*(l.sell-(l.date>=SES?l.price:PX[l.sym][2]===SES?PX[l.sym][1]:PX[l.sym][0]))*(l.ccy==='USD'?FX:1),0));
-  T.fxd=R(H.filter(h=>h.ccy==='USD').reduce((a,h)=>a+h.qty*h.p,0)*(FX-FXP));
-  T.pl=R(T.val-T.cost);T.plp=T.cost?T.pl/T.cost*100:0;T.dayp=T.val-T.day?T.day/(T.val-T.day)*100:0;
+  /* หุ้นที่ขายในรอบนี้ยังนับกำไรของรอบนี้ด้วย ฐานของ % จึงต้องรวมหุ้นที่ขายไป */
+  const so=closed.filter(l=>PX[l.sym]&&l.sdate===SES).map(l=>{const x=PX[l.sym],b=l.date>=SES?l.price:x[2]===SES?x[1]:x[0],f=l.ccy==='USD'?FX:1;return{b:l.qty*b*f,d:l.qty*(l.sell-b)*f}});
+  T.day=R(S('day')+so.reduce((a,x)=>a+x.d,0));T.base=H.reduce((a,h)=>a+h.base,0)+so.reduce((a,x)=>a+x.b,0);
+  T.fxd=R(H.reduce((a,h)=>a+h.fxd,0));
+  T.pl=R(T.val-T.cost);T.plp=T.cost?T.pl/T.cost*100:0;T.dayp=T.base?T.day/T.base*100:0;
   H.forEach(h=>h.w=T.val?h.val/T.val*100:0);
   /* ขายครั้งเดียวแต่ตัดหลายล็อต แสดงเป็นรายการเดียว */
   const g={};closed.forEach(l=>(g[l.key]??=[]).push(l));
@@ -853,16 +871,30 @@ function build(s,HX,now=Date.now()){
   Object.keys(src).forEach(y=>HIST[y]=fill(src[y]));
   HIST.FX=HX[FXS]&&HX[FXS].length?fill(HX[FXS]):DAYS.map(()=>FX);if(DAYS.length)HIST.FX[DAYS.length-1]=FX;
   T.histOk=all.filter(l=>!l.sdate||l.sdate>=(DAYS[0]||'')).every(l=>HX[l.sym]&&HX[l.sym].length>1);
-  const hist=!T.histOk?[]:DAYS.map((d,i)=>{const on=all.filter(l=>l.date<=d&&!(l.sdate&&l.sdate<=d));
-    return{d,v:on.reduce((a,l)=>a+l.qty*(HIST[l.sym]?HIST[l.sym][i]:l.price)*(l.ccy==='USD'?HIST.FX[i]:1),0),c:on.reduce((a,l)=>a+costB(l),0),
-      f:all.reduce((a,l)=>a+(l.date<=d?costB(l):0)-(l.sdate&&l.sdate<=d?netB(l):0),0)}}).filter(x=>x.v>0);
-  if(hist.length){hist.at(-1).v=T.val;hist.at(-1).c=T.cost}
+  /* S&P 500 เป็นบาท (กองทุน SPY รวมปันผล × เรตของวันนั้น) */
+  const bq=q[BX],BS=(HX[BX]||[]).slice(),bd=bq&&bq.at?nyDate(bq.at):'';if(BS.length&&pos(bq&&bq.price)){while(BS.length&&BS.at(-1)[0]>=bd)BS.pop();BS.push([bd,bq.price])}
+  const BNOW=BS.length?BS.at(-1)[1]*FX:null,bAt=d=>{if(!BS.length||d>=BS.at(-1)[0])return BNOW;const p=onDay(BS,d),f=onDay(HX[FXS],d);return p&&f?p*f:null};
+  T.benchOk=all.length>0&&all.every(l=>bAt(l.date)&&(!l.sdate||bAt(l.sdate)));
+  const N=DAYS.length,ix=d=>{const i=DAYS.findIndex(x=>x>=d);return i<0?N-1:i};
+  const EV=all.map(l=>({l,i:l.date<DAYS[0]?-1:ix(l.date),o:l.sdate?l.sdate<DAYS[0]?-1:ix(l.sdate):N,c:costB(l),b:T.benchOk?costB(l)/bAt(l.date):0,
+    /* ราคาย้อนหลังถูกปรับตามการแตกหุ้นแล้ว จำนวนของหุ้นที่ขายก่อนแตกจึงต้องปรับตาม */
+    q:l.qty*(l.sdate?(SP[l.sym]||[]).filter(x=>x[0]>l.sdate).reduce((a,x)=>a*x[1],1):1)}));
+  /* w = ผลตอบแทนสะสมแบบไม่นับเงินที่เติมหรือถอน: เงินเข้านับต้นวัน เงินออกและปันผลนับสิ้นวัน */
+  let pvv=0,w=1;const hist=!T.histOk||!N?[]:DAYS.map((d,i)=>{const on=EV.filter(e=>e.i<=i&&e.o>i),last=i===N-1;
+    const v=last?T.val:on.reduce((a,e)=>a+e.q*(HIST[e.l.sym]?HIST[e.l.sym][i]:e.l.price)*(e.l.ccy==='USD'?HIST.FX[i]:1),0);
+    const inn=EV.filter(e=>e.i===i).reduce((a,e)=>a+e.c,0),out=EV.filter(e=>e.o===i).reduce((a,e)=>a+netB(e.l),0),dv=div.filter(x=>x.date>=DAYS[0]&&ix(x.date)===i).reduce((a,x)=>a+x.net,0);
+    const den=pvv+inn;if(den>0&&(i||!EV.some(e=>e.i<0)))w*=(v+out+dv)/den;pvv=v;
+    return{d,v,c:on.reduce((a,e)=>a+e.c,0),w,b:T.benchOk?on.reduce((a,e)=>a+e.b*(last?BNOW:bAt(d)),0):null,B:T.benchOk?last?BNOW:bAt(d):null,flow:inn>0||out>0}}).filter(x=>x.v>0);
+  if(hist.length&&hist.at(-1).d===DAYS[N-1])hist.at(-1).c=T.cost;
+  /* เงินก้อนเดียวกัน ซื้อและขายวันเดียวกัน แต่เป็น S&P 500 */
+  T.put=all.reduce((a,l)=>a+costB(l),0);T.allp=T.put?T.all/T.put*100:0;
+  if(T.benchOk){T.bpl=R(all.reduce((a,l)=>a+costB(l)*((l.sdate?bAt(l.sdate):BNOW)/bAt(l.date)-1),0));T.bplp=T.put?T.bpl/T.put*100:0;T.bdiff=R(T.all-T.bpl)}
   T.fromStart=hist.length>0&&!all.some(l=>l.date<DAYS[0]);
   const targets={};Object.entries(s.targets).forEach(([k,t])=>{targets[k]={...t};if(t.stop){targets[k].cut=t.stop;delete targets[k].stop}});
   /* ล็อตที่ใช้เรตตั้งต้นเก่า 36.20 โดยไม่ได้ยืนยัน และต่างจากเรตตลาดวันนั้น */
   const fxBad=lots.filter(l=>l.ccy==='USD'&&!l.fxOk&&l.fx===OLD_FX).map(l=>({l,m:onDay(HX[FXS],l.date)})).filter(x=>x.m&&Math.abs(x.m/x.l.fx-1)>.005);
-  return{H,T,hist,PX,FX,FXP,DP,TODAY,SES,DAYS,HIST,fxBad,costN,costB,DB:{lots,closed,sold,div,cash,watch:s.watch.map(w=>({id:w.id,sym:w.sym,ccy:w.ccy})),targets}}}
-return{FXS,DAY,uid,clone,blank,normalize,same,merge,owned,revert,sell,unsell,saleLots,market,build,onDay,nyDate,symOf,isDate,autoFx,fxNow,pos}})();
+  return{H,T,hist,splits:splitsDue(s,SP,TODAY),PX,FX,FXP,DP,TODAY,SES,DAYS,HIST,fxBad,costN,costB,DB:{lots,closed,sold,div,cash,watch:s.watch.map(w=>({id:w.id,sym:w.sym,ccy:w.ccy})),targets}}}
+return{FXS,BX,splitsDue,applySplit,DAY,uid,clone,blank,normalize,same,merge,owned,revert,sell,unsell,saleLots,market,build,onDay,nyDate,symOf,isDate,autoFx,fxNow,pos}})();
 
 (()=>{'use strict';
 /* ================= FORMAT ================= */
@@ -888,13 +920,13 @@ const localD=t=>{const d=new Date(t);return `${d.getFullYear()}-${String(d.getMo
 const hm=t=>{const d=new Date(t),h=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');return localD(t)===localD(Date.now())?h:td(localD(t),0)+' '+h};
 
 /* ================= STORE: เก็บในเครื่อง + ซิงก์ผ่าน Supabase ================= */
-const KEY='stock-cost-book-v1',SYNCKEY='kopikabu-sync-key',BASEKEY='kopikabu-synced',HISTKEY='kopikabu-hist',THEMEKEY='kopikabu-theme';
+const KEY='stock-cost-book-v1',SYNCKEY='kopikabu-sync-key',BASEKEY='kopikabu-synced',HISTKEY='kopikabu-hist2',THEMEKEY='kopikabu-theme';
 const SUPA={url:'https://ssrfxqpdkmjvxoebmgzi.supabase.co',key:'sb_publishable_bkE2mK3Ljaawju-3bVYQRg_M7KFuvfN'};
 const QRLIB='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',QRSRI='sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k';
-const {FXS,uid,clone,same,symOf,pos}=Core;
+const {FXS,BX,uid,clone,same,symOf,pos}=Core;
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 const parse=(t,d)=>{try{return JSON.parse(t)||d}catch(e){return d}};
-let state=Core.normalize(parse(ls.get(KEY),null)),HX=parse(ls.get(HISTKEY),{at:0,s:{}});if(!HX.s)HX={at:0,s:{}};
+let state=Core.normalize(parse(ls.get(KEY),null)),HX=parse(ls.get(HISTKEY),{at:0,s:{}});if(!HX.s)HX={at:0,s:{}};HX.sp=HX.sp||{};ls.del('kopikabu-hist');
 let mode='local',syncKey='',pulling=false,saveTimer=null,pushedAt=0,SYNC='local',SYNCTXT='เก็บในเครื่องนี้';
 const saveLocal=()=>ls.set(KEY,JSON.stringify(state));
 /* updatedAt คือเวลาที่เจ้าของแก้รายการ การอัปเดตราคาอัตโนมัติจึงไม่นับ ไม่งั้นเครื่องที่ข้อมูลเก่าจะดูใหม่กว่า */
@@ -909,7 +941,7 @@ const synced=()=>setChip('ok','ซิงก์ล่าสุด '+hm(Date.now()
 let baseCopy=parse(ls.get(BASEKEY),null);
 function setBase(s){baseCopy=s?{updatedAt:s.updatedAt,...Core.owned(s)}:null;baseCopy?ls.set(BASEKEY,JSON.stringify(baseCopy)):ls.del(BASEKEY)}
 /* คีย์อยู่หลังเครื่องหมาย # จึงไม่ถูกส่งไปที่เซิร์ฟเวอร์ตอนเปิดหน้า */
-async function rpc(fn,args){const r=await fetch(SUPA.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SUPA.key,'content-type':'application/json'},body:JSON.stringify(args)});
+async function rpc(fn,args){const r=await fetch(SUPA.url+'/rest/v1/rpc/'+fn,{method:'POST',signal:AbortSignal.timeout(15000),headers:{apikey:SUPA.key,'content-type':'application/json'},body:JSON.stringify(args)});
   const j=await r.json().catch(()=>null);if(!r.ok){const e=new Error((j&&j.message)||('http '+r.status));e.badKey=!!(j&&j.message==='bad_key');e.old=!!(j&&j.message==='old_app');throw e}return j}
 function syncFailed(e){if(e&&e.badKey){mode='local';setChip('error','ลิงก์ซิงก์ใช้ไม่ได้แล้ว')}else if(e&&e.old)setChip('error','แอปเวอร์ชันเก่า ปิดแล้วเปิดใหม่');else setChip('error','ยังไม่ได้ซิงก์ เก็บในเครื่องไว้ก่อน')}
 function take(remote){const r=Core.merge(state,remote,baseCopy);state=r.state;setBase(remote);if(r.changed){saveLocal();render();loadHistory()}return r.push}
@@ -939,20 +971,20 @@ async function initCloud(){const link=keyFrom(location.hash);if(link)history.rep
 /* ================= ราคา เรต และประวัติ ================= */
 let busy=false,failed=false,histBusy=false;const histTried={};
 const wanted=()=>[...new Set([...state.lots.filter(l=>l.status==='open'&&l.ccy==='USD').map(l=>l.symbol),...state.watch.filter(w=>w.ccy==='USD').map(w=>w.sym)])];
-async function getQuotes(list){const r=await fetch('/api/quote?symbols='+encodeURIComponent(list.join(',')));if(!r.ok)throw new Error('http '+r.status);return r.json()}
+async function getQuotes(list){const r=await fetch('/api/quote?symbols='+encodeURIComponent(list.join(',')),{signal:AbortSignal.timeout(12000)});if(!r.ok)throw new Error('http '+r.status);return r.json()}
 const putQuote=(y,q)=>{const old=state.prices[y];state.prices[y]={price:q.price,prev:q.prev||null,at:q.at,src:q.src};if(!q.prev&&old&&old.prev&&Core.nyDate(old.at)===Core.nyDate(q.at))state.prices[y].prev=old.prev};
 async function refresh(quiet){if(busy)return;const list=wanted();busy=true;spin();
-  try{const j=await getQuotes([...list,FXS]),k=Object.keys(j.quotes||{}),bad=list.filter(y=>!(j.quotes||{})[y]);k.forEach(y=>putQuote(y,j.quotes[y]));
+  try{const j=await getQuotes([...list,FXS,BX]),k=Object.keys(j.quotes||{}),bad=list.filter(y=>!(j.quotes||{})[y]);k.forEach(y=>putQuote(y,j.quotes[y]));
     failed=list.length>0&&bad.length===list.length;if(k.length)state.lastQuote=new Date().toISOString();busy=false;if(k.length){MD=model();const gone=Object.keys(ACK).filter(y=>{const x=levelList().find(x=>x.sym===y);return !x||x.s.tag!==ACK[y]});if(gone.length){const a={...ACK};gone.forEach(y=>delete a[y]);state.settings.ack=a}persist(!gone.length)}else render();
     if(!quiet)toast(failed?'ดึงราคาไม่ได้ ยังแสดงราคาเดิม ลองใหม่อีกครั้ง':bad.length?`อัปเดตแล้ว ยกเว้น ${bad.join(' ')}`:'อัปเดตราคาแล้ว')}
   catch(e){busy=false;failed=true;render();if(!quiet)toast('ดึงราคาไม่ได้ เช็กอินเทอร์เน็ตแล้วลองใหม่')}
   finally{busy=false;spin();loadHistory()}}
 const spin=()=>document.querySelectorAll('[data-refresh]').forEach(b=>b.classList.toggle('spin',busy));
 /* ราคาปิดย้อนหลัง 1 ปี เก็บไว้ในเครื่อง ดึงใหม่เมื่อมีหุ้นใหม่หรือเก่าเกิน 8 ชั่วโมง */
-async function loadHistory(){if(histBusy)return;const need=[...new Set([FXS,...wanted(),...state.lots.filter(l=>l.ccy==='USD').map(l=>l.symbol)])],now=Date.now(),old=now-HX.at>288e5;
+async function loadHistory(){if(histBusy)return;const need=[...new Set([FXS,BX,...wanted(),...state.lots.filter(l=>l.ccy==='USD').map(l=>l.symbol)])],now=Date.now(),old=now-HX.at>288e5;
   const list=need.filter(y=>(old||!HX.s[y])&&now-(histTried[y]||0)>6e5);if(!list.length)return;histBusy=true;list.forEach(y=>histTried[y]=now);
-  try{const r=await fetch('/api/history?symbols='+encodeURIComponent(list.join(',')));if(!r.ok)throw 0;const j=await r.json();Object.assign(HX.s,j.series||{});if(old&&Object.keys(j.series||{}).length)HX.at=now;
-    Object.keys(HX.s).forEach(y=>{if(!need.includes(y))delete HX.s[y]});ls.set(HISTKEY,JSON.stringify(HX))}catch(e){list.forEach(y=>histTried[y]=now-54e4)}
+  try{const r=await fetch('/api/history?symbols='+encodeURIComponent(list.join(',')),{signal:AbortSignal.timeout(15000)});if(!r.ok)throw 0;const j=await r.json();Object.assign(HX.s,j.series||{});Object.assign(HX.sp,j.splits||{});if(old&&Object.keys(j.series||{}).length)HX.at=now;
+    Object.keys(HX.s).forEach(y=>{if(!need.includes(y)){delete HX.s[y];delete HX.sp[y]}});ls.set(HISTKEY,JSON.stringify(HX))}catch(e){list.forEach(y=>histTried[y]=now-54e4)}
   histBusy=false;render()}
 /* ราคาเก่ากว่าที่ควร: ตลาดเปิดแต่เกิน 15 นาที หรือยังไม่ได้ราคาหลังปิดรอบล่าสุด */
 function isStale(){const t=Date.parse(state.lastQuote)||0,m=Core.market(Date.now());return m.open?Date.now()-t>9e5:t<m.last}
@@ -961,7 +993,7 @@ function tick(){if(document.visibilityState!=='visible')return;const t=Date.now(
 /* ================= MODEL ================= */
 let DB,PX={},FX=36.2,TODAY=Core.nyDate(Date.now()),SES=TODAY,DAYS=[],HIST={},DP=0,SET={},SECT={},CLOSED=true,STALE=false,AT='',FXAT='',MKT='',costN,costB,ACK={},ACKW={};
 const rateOf=c=>c==='USD'?Math.max(0,+SET.feeUS||0)/100:0;
-function model(){const m=Core.build(state,HX.s,Date.now()),k=Core.market(Date.now());({DB,PX,FX,TODAY,SES,DAYS,HIST,DP,costN,costB}=m);SET=state.settings;ACK=SET.ack||{};ACKW=SET.ackw||{};
+function model(){const m=Core.build(state,HX.s,Date.now(),HX.sp),k=Core.market(Date.now());({DB,PX,FX,TODAY,SES,DAYS,HIST,DP,costN,costB}=m);SET=state.settings;ACK=SET.ack||{};ACKW=SET.ackw||{};
   SECT=new Proxy(state.sectors,{get:(o,s)=>o[s]||SEC0[s]});CLOSED=!k.open;STALE=isStale()&&!busy&&!!m.H.length;
   const a=m.H.map(h=>state.prices[h.sym]&&Date.parse(state.prices[h.sym].at)).filter(Boolean);AT=a.length?hm(Math.max(...a)):'';
   FXAT=pos(SET.fxFix)?'ซึ่งตั้งไว้เอง':Core.autoFx(state)?'เมื่อ '+hm(state.prices[FXS].at):'ยังไม่ได้เรตล่าสุด';
@@ -981,7 +1013,7 @@ function status(sym,p){const t=DB.targets[sym]||{},c=(k,o,tag,txt,x)=>({k,lv:t[k
   const n=['cut','buy2','buy','sell'].filter(k=>t[k]).map(k=>({k,lv:t[k],d:k==='sell'?(t[k]/p-1)*100:(1-t[k]/p)*100})).sort((a,b)=>a.d-b.d)[0];
   return n?{...n,o:4+n.d/1000,txt:`ต้อง${n.k==='sell'?'ขึ้น':'ลง'}อีก ${nf(n.d,1)}%`,to:'ถึง'+LN[n.k]}:{k:'none',o:9,txt:'ยังไม่ได้ตั้งจุดรับ'}}
 function since(sym,s){const a=HIST[sym];if(!a||!s.on||s.near)return'';let i=a.length-1;const ok=v=>s.k==='sell'?v>=s.lv:v<=s.lv;while(i>0&&ok(a[i-1]))i--;
-  const n=agoD(DAYS[i]),v=s.v||'ถึง';return n?`${v}มาแล้ว\u00a0${n}\u00a0วัน`:`${v}วันนี้`}
+  const n=agoD(DAYS[i]),v=s.v||'ถึง';return !i?`${v}มาเกิน 1 ปี`:n?`${v}มาแล้ว\u00a0${n}\u00a0วัน`:`${v}วันนี้`}
 const stTag=s=>s.on?`<span class="st ${s.warn?'warn':'hit'}">${s.tag}</span>`:'';
 const waiting=x=>x.s.on&&ACK[x.sym]!==x.s.tag;
 
@@ -1008,6 +1040,7 @@ function chart(el,o){
         g+=`<path d="M${W-PR} ${l.y.toFixed(1)}L${W-PR+10} ${l.ly.toFixed(1)}" stroke="${l.c}" fill="none" stroke-width="1.5"/>`;
         g+=small?`<text x="${x}" y="${(l.ly-3).toFixed(1)}">${l.off}${l.n}</text><text class="lb" x="${x}" y="${(l.ly+12).toFixed(1)}">${o.fm(l.v)}</text>`:`<text x="${x}" y="${(l.ly+4).toFixed(1)}">${l.off}${l.n}</text><text class="lb" x="${W}" text-anchor="end" y="${(l.ly+4).toFixed(1)}">${nf(l.v,2)}</text>`})}
     const at=(i,k)=>X(i).toFixed(1)+' '+Y(o.pts[i][k]).toFixed(1),k0=o.keys[0];
+    if(o.keys[2])g+=`<path d="${o.pts.map((_,i)=>(i?'L':'M')+at(i,o.keys[2])).join('')}" fill="none" stroke="var(--print)" stroke-width="1.5" stroke-linejoin="round"/>`;
     /* cost moves in steps, on the day of each purchase or sale */
     if(o.keys[1])g+=`<path d="${o.pts.map((p,i)=>i?`H${X(i).toFixed(1)}V${Y(p[o.keys[1]]).toFixed(1)}`:'M'+at(0,o.keys[1])).join('')}" fill="none" stroke="var(--ink-3)" stroke-width="1.5" stroke-dasharray="6 4"/>`;
     g+=`<path d="${o.pts.map((_,i)=>(i?'L':'M')+at(i,k0)).join('')}" fill="none" stroke="var(--rim)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
@@ -1026,7 +1059,7 @@ function chart(el,o){
     el.onpointerleave=el.onblur=hide;el.onkeydown=e=>{const s={ArrowLeft:-1,ArrowRight:1}[e.key];if(s){e.preventDefault();show(cur+s);say.textContent=tip.innerText.replace(/\n/g,' ')}}};
   el._draw=draw;el.tabIndex=0;draw();RO.observe(el);
 }
-const RNG=[['1 เดือน',30,'1 ด.'],['3 เดือน',91,'3 ด.'],['6 เดือน',182,'6 ด.'],['1 ปี',400,'1 ปี']],cutD=(a,days)=>{const m=new Date(Date.parse(TODAY)-days*864e5).toISOString().slice(0,10),r=a.filter(p=>p.d>=m);return r.length>1?r:a};
+const RNG=[['1 เดือน',30,'1 ด.'],['3 เดือน',91,'3 ด.'],['6 เดือน',182,'6 ด.'],['1 ปี',400,'1 ปี']],cutD=(a,days)=>{const m=new Date(Date.parse(TODAY)-days*864e5).toISOString().slice(0,10),i=a.findLastIndex(p=>p.d<=m),r=a.slice(Math.max(0,i));return r.length>1?r:a.slice(-2)};
 const segH=(id,v)=>`<div class="seg" role="group" aria-label="ช่วงเวลา" data-rng="${id}">${RNG.map(([n,d,s])=>`<button type="button" data-d="${d}" aria-pressed="${d===v}" aria-label="${n}"><span class="lg">${n}</span><span class="sh">${s}</span></button>`).join('')}</div>`;
 const spark=s=>{const a=HIST[s].slice(-23),lo=Math.min(...a),hi=Math.max(...a),Y=v=>(26-(v-lo)/(hi-lo||1)*22).toFixed(1);return `<svg class="spark" viewBox="0 0 88 30" aria-hidden="true"><path d="${a.map((v,i)=>(i?'L':'M')+(1+i/(a.length-1)*82).toFixed(1)+' '+Y(v)).join('')}" fill="none" stroke="var(--ink-3)" stroke-width="1.5" stroke-linejoin="round"/><circle cx="83" cy="${Y(a.at(-1))}" r="3" fill="var(--rim)"/></svg>`};
 
@@ -1040,17 +1073,17 @@ const heavy=()=>MD.H.length*SET.warnSym>100?MD.H.filter(h=>h.w>SET.warnSym):[];
 const blank=(t,s,b,act='data-buy=""')=>`<section class="tray blank"><svg class="art" aria-hidden="true"><use href="#cupart"/></svg><h2>${t}</h2><p class="mut">${s}</p><button class="btn pri" ${act}>${b}</button></section>`;
 
 function vHome(){const{H,T}=MD,el=$('#v-home');
-  if(!H.length){el.innerHTML=`<div class="home" style="max-width:640px"><section class="cup"><div class="cup-in" style="grid-template-columns:1fr"><div><p class="k">วันนี้ ${DOW[new Date(TODAY).getUTCDay()]} ${td(TODAY,0)}</p><p class="tot">ยังไม่มีหุ้นในพอร์ต</p></div></div></section>
-    <section class="paper"><div class="slip white"><div class="calm"><svg aria-hidden="true"><use href="#cupart"/></svg><div><h2>เริ่มจากหุ้นตัวแรก</h2><p class="s2">ใส่ยอดเงินที่จ่ายกับราคาต่อหุ้น แอปคำนวณจำนวนหุ้นให้</p></div></div><div class="cta"><button class="btn pri" data-buy="">บันทึกการซื้อครั้งแรก</button><button class="btn" data-act="watch">เฝ้าดูหุ้นก่อน</button><button class="btn txt" data-act="sync">มีข้อมูลในเครื่องอื่นแล้ว ใช้ลิงก์ซิงก์</button></div></div></section></div>`;return}
+  if(!H.length){el.innerHTML=`<div class="home" style="max-width:640px"><section class="cup"><div class="cup-in" style="grid-template-columns:1fr"><div><p class="k">วันนี้ ${DOW[new Date(TODAY).getUTCDay()]} ${td(TODAY,0)}</p><p class="tot">${DB.sold.length?'ตอนนี้ไม่ได้ถือหุ้น':'ยังไม่มีหุ้นในพอร์ต'}</p></div></div></section>
+    <section class="paper"><div class="slip white"><div class="calm"><svg aria-hidden="true"><use href="#cupart"/></svg><div><h2>${DB.sold.length?'เริ่มเก็บรอบใหม่':'เริ่มจากหุ้นตัวแรก'}</h2><p class="s2">ใส่ยอดเงินที่จ่ายกับราคาต่อหุ้น แอปคำนวณจำนวนหุ้นให้</p></div></div><div class="cta"><button class="btn pri" data-buy="">${DB.sold.length?'บันทึกการซื้อ':'บันทึกการซื้อครั้งแรก'}</button><button class="btn" data-act="watch">เฝ้าดูหุ้นก่อน</button><button class="btn txt" data-act="sync">มีข้อมูลในเครื่องอื่นแล้ว ใช้ลิงก์ซิงก์</button></div></div></section>${T.real||T.div?`<section class="paper"><div class="bill"><div class="bh">Kopikabu<h2>กำไรที่ทำมาแล้ว</h2></div><dl><div class="bl"><dt><a href="#port" data-sold>จากหุ้นที่ขายแล้ว</a></dt><dd class="${dir(T.real)}">${sb(T.real)}</dd></div><div class="bl"><dt>ปันผลหลังหักภาษี</dt><dd class="${dir(T.div)}">${sb(T.div)}</dd></div><div class="bl tot"><dt>รวม</dt><dd class="${dir(T.all)}">${sb(T.all)}</dd></div></dl></div></section>`:''}</div>`;return}
   const L=levelList(),D=L.filter(waiting),multi=H.length>1,nx=L.filter(x=>x.s.d!=null).slice(0,3),noLv=H.filter(h=>!Object.keys(DB.targets[h.sym]||{}).length),any=L.some(x=>x.s.k!=='none');
   const up=Math.max(0,...H.map(h=>h.day)),dn=Math.max(0,...H.map(h=>-h.day)),sp=up+dn||1,zero=dn/sp*100;
   const hv=heavy(),hq=hv.filter(h=>!(ACKW[h.sym]&&h.w<ACKW[h.sym]+5));
-  const fb=MD.fxBad,qr=[...(hq.length?[`<li><button class="go" data-go="alloc" data-sym="${hq[0].sym}">${hq.length>1?`เกินเกณฑ์ ${SET.warnSym}% อยู่ ${hq.length} ตัว`:`${hq[0].sym} ${nf(hq[0].w,1)}% ของพอร์ต เกินเกณฑ์ ${SET.warnSym}%`}</button><button class="ack" data-ackw>รับทราบ</button></li>`]:[]),...(fb.length?[`<li><button class="go" data-lot="${fb[0].l.id}">เรตซื้อ ${[...new Set(fb.map(x=>x.l.sym))].join(' ')} ${nf(fb[0].l.fx,2)} <span class="nw">ตลาดวันนั้น ${nf(fb[0].m,2)}</span></button><button class="ack" data-act="fxfix">ใช้เรตตลาด</button></li>`]:[])];const quiet=qr.length?`<div class="quiet"><ul>${qr.join('')}</ul></div>`:'';
+  const fb=MD.fxBad,qr=[...MD.splits.map((x,i)=>`<li><button class="go" data-act="split" data-i="${i}">${x.sym} ${x.ratio>=1?`แตกหุ้น ${nf(x.ratio,x.ratio%1?2:0)} ต่อ 1`:`รวมหุ้น ${nf(1/x.ratio,(1/x.ratio)%1>.001?2:0)} เป็น 1`} <span class="nw">เมื่อ ${td(x.date)}</span></button><button class="ack" data-act="split" data-i="${i}">ตรวจจำนวน</button></li>`),...(hq.length?[`<li><button class="go" data-go="alloc" data-sym="${hq[0].sym}">${hq.length>1?`เกินเกณฑ์ ${SET.warnSym}% อยู่ ${hq.length} ตัว`:`${hq[0].sym} ${nf(hq[0].w,1)}% ของพอร์ต เกินเกณฑ์ ${SET.warnSym}%`}</button><button class="ack" data-ackw>รับทราบ</button></li>`]:[]),...(fb.length?[`<li><button class="go" data-lot="${fb[0].l.id}">เรตซื้อ ${[...new Set(fb.map(x=>x.l.sym))].join(' ')} ${nf(fb[0].l.fx,2)} <span class="nw">ตลาดวันนั้น ${nf(fb[0].m,2)}</span></button><button class="ack" data-act="fxfix">ใช้เรตตลาด</button></li>`]:[])];const quiet=qr.length?`<div class="quiet"><ul>${qr.join('')}</ul></div>`:'';
   const some=any&&noLv.length?`<p class="s2">อีก ${noLv.length} ตัวยังไม่ได้ตั้งจุดรับ</p>`:'';
   const cup=`<section class="cup" aria-label="วันนี้"><div class="cup-in">
     <div><p class="k">${CLOSED?'รอบล่าสุด':'วันนี้'} ${DOW[new Date(SES).getUTCDay()]} ${td(SES,0)}${AT?` · ${STALE?`<span class="old">ราคาเก่า ${AT}</span>`:`ราคา ${AT}`}`:''}</p><p class="day ${dir(T.day)}"><b>${sb(T.day)}</b><span>${pc(T.dayp)}</span></p></div>
     <div class="side2"><p class="k">มูลค่าหุ้นทั้งหมด</p><p class="tot">${bt(T.val)}</p><p class="k k2">${PLN(T.pl)}ที่ยังไม่ขาย</p><p class="sub"><span class="lab">${PLN(T.pl)}ที่ยังไม่ขาย </span><span class="${dir(T.pl)}">${sb(T.pl)} <span class="nw">(${pc(T.plp,1)})</span></span></p></div>
-    <p class="mk"><span>${MKT}</span>${T.fxd?`<span class="fx">${CLOSED?'ค่าเงินรอบนี้':'ค่าเงินวันนี้'} ${sb(T.fxd)} ไม่รวมในยอดนี้</span>`:''}</p>
+    <p class="mk"><span>${MKT}</span>${T.fxd?`<span class="fx">ค่าเงินวันนี้ ${sb(T.fxd)} ไม่รวมในยอดนี้</span>`:''}</p>
   </div><button class="rf${STALE?' old':''}" data-refresh aria-label="${STALE?'ราคาเก่า แตะเพื่ออัปเดต':'อัปเดตราคา'}">${ic('re')}</button></section>`;
   const slip=D.length?`<section class="paper" aria-labelledby="sl"><div class="slip"><div class="top"><h2 id="sl">รอตัดสินใจ</h2><span class="no">${D.length} เรื่อง</span></div>
     <ul>${D.slice(0,3).map(x=>`<li><button class="go" data-go="levels" data-sym="${x.sym}"><span class="s1">${x.sym} ${x.s.txt}${ic('go')}</span><span class="s2">${[px(x.p,x.ccy),'ตั้งไว้ '+px(x.s.lv,x.ccy),since(x.sym,x.s)].filter(Boolean).map(t=>`<span class="nw">${t}</span>`).join(' · ')}</span></button><button class="ack" data-ack="${x.sym}" aria-label="รับทราบ ${x.sym}">รับทราบ</button></li>`).join('')}</ul>
@@ -1060,11 +1093,11 @@ function vHome(){const{H,T}=MD,el=$('#v-home');
   const movers=`<section class="tray"><div class="th"><h2>${multi?CLOSED?'รอบล่าสุดมาจากตัวไหน':'วันนี้มาจากตัวไหน':'หุ้นที่ถืออยู่'}</h2><a class="link end" href="#port">ดูพอร์ต${ic('go')}</a></div>
     ${multi?`<ul>${[...H].sort((a,b)=>Math.abs(b.day)-Math.abs(a.day)).map(h=>`<li><button class="mv" data-open="${h.sym}" aria-label="${h.sym} ราคา ${px(h.p,h.ccy)} ${pc(h.dayp)} เปลี่ยน ${sb(h.day)}"><span class="sym">${h.sym}</span><span class="prc"><span class="pr">${px(h.p,h.ccy)}</span><span class="pc ${dir(h.dayp)}">${pc(h.dayp)}</span></span><span class="dv" style="--o:${zero.toFixed(1)}%"><i class="${h.day<0?'m':'p'}" style="width:calc(${(Math.abs(h.day)/sp*100).toFixed(1)}% - 1px)"></i></span><span class="am ${dir(h.day)}">${sb(h.day)}</span></button></li>`).join('')}</ul>`
      :`<button class="one" data-open="${H[0].sym}"><span class="sym">${H[0].sym}</span><span class="sym r">${px(H[0].p,H[0].ccy)}</span><small>${qn(H[0].qty)} หุ้น</small><small class="r">ต้นทุนเฉลี่ย ${px(H[0].avg,H[0].ccy)}</small>${rail(L.find(x=>x.h))}</button>`}
-    ${T.fxd?`<p class="fxr"><span>${CLOSED?'ค่าเงินรอบนี้':'ค่าเงินวันนี้'} ไม่รวมในยอดข้างบน</span><span>${sb(T.fxd)}</span></p>`:''}</section>`;
+    ${T.fxd?`<p class="fxr"><span>ค่าเงินวันนี้ ไม่รวมในยอดข้างบน</span><span>${sb(T.fxd)}</span></p>`:''}</section>`;
   const near=L.length>1&&nx.length?`<section class="tray"><div class="th"><h2>ใกล้จุดที่ตั้งไว้</h2><a class="link end" href="#levels">ดูทั้งหมด${ic('go')}</a></div><ul>
     ${nx.map(x=>`<li><button class="nx" data-go="levels" data-sym="${x.sym}"><span><span class="sym">${x.sym}</span><small>${px(x.p,x.ccy)}</small></span><span class="r">${x.s.txt}<small>${x.s.to} ${px(x.s.lv,x.ccy)}</small></span></button></li>`).join('')}</ul></section>`:'';
   const chartS=`<section class="tray" id="ctray"><div class="th ct"><h2>มูลค่าย้อนหลัง</h2><span class="end">${segH('home',rHome)}</span></div>
-    <div class="leg"><span><svg aria-hidden="true"><path d="M0 4h20" stroke="var(--rim)" stroke-width="2.5"/></svg>มูลค่าหุ้น</span><span><svg aria-hidden="true"><path d="M0 4h20" stroke="var(--ink-3)" stroke-width="1.5" stroke-dasharray="6 4"/></svg>ต้นทุน</span><span id="twr"></span></div><div class="cw"><div class="chart" id="c-home"></div></div></section>`;
+    <div class="leg"><span><svg aria-hidden="true"><path d="M0 4h20" stroke="var(--rim)" stroke-width="2.5"/></svg>มูลค่าหุ้น</span><span><svg aria-hidden="true"><path d="M0 4h20" stroke="var(--ink-3)" stroke-width="1.5" stroke-dasharray="6 4"/></svg>ต้นทุน</span><span id="lg-b" hidden><svg aria-hidden="true"><path d="M0 4h20" stroke="var(--print)" stroke-width="2"/></svg>S&amp;P 500</span><span id="twr"></span></div><div class="cw"><div class="chart" id="c-home"></div></div>${T.benchOk&&MD.hist.length>1?`<div class="vs"><p>ถ้าเอาเงินเท่ากันซื้อ S&amp;P 500 วันเดียวกัน</p><dl><div class="bl"><dt>พอร์ตคุณ</dt><dd class="${dir(T.all)}">${sb(T.all)} (${pc(T.allp,1)})</dd></div><div class="bl"><dt>S&amp;P 500</dt><dd class="${dir(T.bpl)}">${sb(T.bpl)} (${pc(T.bplp,1)})</dd></div><div class="bl sum"><dt>${Math.abs(T.bdiff)<.5?'เท่ากัน':T.bdiff>0?'พอร์ตคุณชนะอยู่':'พอร์ตคุณตามอยู่'}</dt><dd>฿${nf(T.bdiff,DP)}</dd></div></dl><p class="b">เป็นเงินบาท รวมหุ้นที่ขายแล้วและปันผล · S&amp;P 500 วัดจากกองทุน SPY</p></div>`:''}</section>`;
   const bill=`<section class="paper" aria-labelledby="bl"><div class="bill"><div class="bh">Kopikabu<h2 id="bl">สรุปกำไร</h2>${td(TODAY)}${AT?' · ราคา '+AT:''}</div><dl>
     <div class="bl"><dt>มูลค่าหุ้น</dt><dd>${bt(T.val)}</dd></div><div class="bl"><dt>ต้นทุนรวมค่าคอม</dt><dd>${bt(-T.cost)}</dd></div>
     <div class="bl sum"><dt>${PLN(T.pl)}ที่ยังไม่ขาย</dt><dd class="${dir(T.pl)}">${sb(T.pl)}</dd></div></dl>
@@ -1080,17 +1113,20 @@ function vHome(){const{H,T}=MD,el=$('#v-home');
   el.innerHTML=wideQ.matches?`<div class="home wide">${cup}<div class="col rc">${slip}${near}${bill}</div><div class="col">${movers}${chartS}</div></div>`:`<div class="home">${cup}${slip}${movers}${near}${chartS}${bill}</div>`;fillH()}
 /* desktop: the chart takes up the slack so both columns end on the same line */
 let extra=0;function fillH(){extra=0;drawHome();const r=$('.wide .rc'),c=$('#ctray');if(!r||!c||!c.offsetHeight)return;const d=r.lastElementChild.getBoundingClientRect().bottom-c.getBoundingClientRect().bottom;extra=Math.max(-64,Math.min(140,Math.round(d)));if(extra)drawHome()}
-const NOWN={30:'1 เดือนนี้',91:'3 เดือนนี้',182:'6 เดือนนี้',400:'1 ปีนี้'};
+const NOWN={30:'1 เดือนล่าสุด',91:'3 เดือนล่าสุด',182:'6 เดือนล่าสุด',400:'1 ปีล่าสุด'};
 function drawHome(){const el=$('#c-home');if(!el)return;const{T,hist}=MD,p=cutD(hist,rHome),tw=$('#twr');
   if(hist.length<2){el._draw=null;el.innerHTML=T.histOk?'<p class="wait">กราฟจะเริ่มขึ้นหลังถือครบ 2 วัน</p>':histBusy||!histTried[FXS]?'<p class="wait">กำลังโหลดราคาย้อนหลัง</p>':'<p class="wait">ยังโหลดราคาย้อนหลังไม่ได้ แอปจะลองใหม่ให้เอง</p>';tw.textContent='';return}
-  {let r=1;for(let i=1;i<p.length;i++)r*=(p[i].v-(p[i].f-p[i-1].f))/p[i-1].v;const start=T.fromStart&&p[0]===hist[0];if(start)r*=p[0].v/p[0].f;r=(r-1)*100;
-    const top=p.some((q,i)=>i&&Math.abs(q.f-p[i-1].f)>1);tw.innerHTML=`<span>${start?'ตั้งแต่ซื้อ':NOWN[rHome]} <b class="${dir(r)}">${pc(r,1)}</b>${top?' ไม่นับเงินที่เติม':''}</span>`}
+  const start=T.fromStart&&p[0]===hist[0],r=(p.at(-1).w/(start?1:p[0].w)-1)*100,top=p.some((q,i)=>i>0&&q.flow),B=T.benchOk,rb=B?(p.at(-1).B/p[0].B-1)*100:0;
+  tw.innerHTML=`<span>${start?'ตั้งแต่ซื้อ':NOWN[rHome]} <b class="${dir(r)}">${pc(r,1)}</b>${B?` <span class="nw">S&amp;P 500 <b class="${dir(rb)}">${pc(rb,1)}</b></span>`:''}${top?' <span class="nw">ไม่นับเงินที่เติม</span>':''}</span>`;$('#lg-b').hidden=!B;
   const k=T.val>=20000,buys=[...DB.lots,...DB.closed].filter(l=>l.date>p[0].d||p[0]===hist[0]&&l.date===p[0].d);
-  chart(el,{pts:p,keys:['v','c'],pl:()=>48,h:m=>m?200:304+extra,notes:DB.sold.map(x=>({d:x.sdate,t:'ขาย '+x.sym})),marks:buys.map(l=>({d:l.date})),mr:3.5,ax:v=>k?nf(v/1000,v%1000?1:0)+'K':nf(v),fm:bt,name:'มูลค่าหุ้นเทียบต้นทุน',
-    tip:q=>{const b=buys.filter(l=>p.find(z=>z.d>=l.date)===q);return `${td(q.d)}<br>มูลค่า <b>${bt(q.v)}</b><br>ต้นทุน <b>${bt(q.c)}</b>${b.length?`<br>ซื้อ ${b.map(l=>l.sym).join(' ')}`:''}`}})}
+  chart(el,{pts:p,keys:B?['v','c','b']:['v','c'],pl:()=>48,h:m=>m?200:304+extra,notes:DB.sold.map(x=>({d:x.sdate,t:'ขาย '+x.sym})),marks:buys.map(l=>({d:l.date})),mr:3.5,ax:v=>k?nf(v/1000,v%1000?1:0)+'K':nf(v),fm:bt,name:'มูลค่าหุ้นเทียบต้นทุน',
+    tip:q=>{const b=buys.filter(l=>p.find(z=>z.d>=l.date)===q);return `${td(q.d)}<br>มูลค่า <b>${bt(q.v)}</b><br>ต้นทุน <b>${bt(q.c)}</b>${B?`<br>S&amp;P 500 <b>${bt(q.b)}</b>`:''}${b.length?`<br>ซื้อ ${b.map(l=>l.sym).join(' ')}`:''}`}})}
 
+const soldH=T=>DB.sold.length?`<details class="tray sold"${sold_?' open':''}><summary class="th"><h2>ขายแล้ว</h2><span class="mut" style="font-size:14px">${DB.sold.length} ตัว</span><b class="end ${dir(T.real)}">${sb(T.real)}</b>${ic('chev','chev')}</summary><ul>
+    ${DB.sold.map(s=>`<li><details><summary><span><span class="a">${s.sym}</span><br><span class="b">${qn(s.qty)} หุ้น · ขาย ${td(s.sdate)}</span></span><span class="r"><span class="a ${dir(s.pl)}">${sb(s.pl)}</span><br><span class="b ${dir(s.pl)}">${pc(s.plp,1)}</span></span>${ic('chev','chev')}</summary>
+      <div class="in"><p>ซื้อ ${px(s.price,s.ccy)} เมื่อ ${td(s.date)}<br>ขาย ${px(s.sell,s.ccy)} ${s.n>1?`<br>รวมจาก ${s.n} ครั้งที่ซื้อ`:''}</p><button class="btn" data-act="editsale" data-id="${s.key}">แก้ไข</button><button class="btn" data-act="unsell" data-id="${s.key}">ยกเลิกการขาย</button></div></details></li>`).join('')}</ul></details>`:'';
 function vPort(){const{H,T}=MD,el=$('#v-port');
-  if(!H.length){el.innerHTML=blank('ยังไม่มีหุ้นในพอร์ต','บันทึกการซื้อครั้งแรก แล้วหุ้นจะมาอยู่ตรงนี้','บันทึกการซื้อ');return}
+  if(!H.length){el.innerHTML=blank('ยังไม่มีหุ้นในพอร์ต','บันทึกการซื้อครั้งแรก แล้วหุ้นจะมาอยู่ตรงนี้','บันทึกการซื้อ')+soldH(T);const d=el.querySelector('.sold');if(d)d.ontoggle=()=>sold_=d.open;return}
   if(open_===undefined)open_=H.length===1||deskQ.matches?H[0].sym:null;const one=H.length===1,cell=(v,p)=>`<span class="r"><b class="${dir(v)}">${sb(v)}</b><small class="${dir(v)}">${pc(p,p===T.dayp?2:1)}</small></span>`;
   el.innerHTML=`<section class="tray tbl"><div class="th kopi sumrow"><h2>หุ้นที่ถืออยู่ <span>${H.length} ตัว</span></h2>${one?'':`${cell(T.day,T.dayp)}<span class="c-q"></span><span class="r"><b>${bt(T.val)}</b><small>รวมทั้งพอร์ต</small></span>${cell(T.pl,T.plp)}<span></span><span class="r m"><b>${bt(T.val)}</b><small class="${dir(T.pl)}">${sb(T.pl)} (${pc(T.plp,1)})</small></span>`}</div>
   <div class="hd" aria-hidden="true"><span>หุ้น</span><span class="c-sp">1 เดือน</span><span class="r">ราคาล่าสุด</span><span class="r">${CLOSED?'รอบล่าสุด':'วันนี้'}</span><span class="r c-q">จำนวน</span><span class="r">มูลค่า</span><span class="r">กำไรที่ยังไม่ขาย</span><span></span></div>
@@ -1098,22 +1134,20 @@ function vPort(){const{H,T}=MD,el=$('#v-port');
     <span><span class="nm"><span class="a">${h.sym}</span>${tg}</span><span class="b">${SECT[h.sym]||'ยังไม่ได้ตั้งกลุ่ม'}</span></span>
     <span class="c-sp">${HIST[h.sym]?spark(h.sym):''}</span>
     <span class="r"><span class="a">${px(h.p,h.ccy)}</span><br><span class="b">เฉลี่ย ${px(h.avg,h.ccy)}</span></span>
-    <span class="r"><span class="a ${dir(h.day)}">${sb(h.day)}</span><br><span class="b ${dir(h.dayp)}">${pc(h.dayp)}</span></span>
+    <span class="r"><span class="a ${dir(h.day)}">${sb(h.day)}</span><br><span class="b ${dir(h.dpp)}">${pc(h.dpp)}</span></span>
     <span class="r c-q"><span class="a">${qn(h.qty,4)}</span><br><span class="b">${held(h.first)}</span></span>
     <span class="r"><span class="a">${bt(h.val)}</span><br><span class="b">${nf(h.w,1)}% ของพอร์ต</span></span>
     <span class="r"><span class="a ${dir(h.pl)}">${sb(h.pl)}</span><br><span class="b ${dir(h.pl)}">${pc(h.plp)}</span></span>
     <span class="c-m"><span class="nm"><span class="a">${h.sym}</span>${tg}</span><span class="b nw">${px(h.p,h.ccy)} ${CLOSED?'':'<span class="wd">วันนี้ </span>'}<span class="${dir(+h.dayp.toFixed(1))}">${pc(h.dayp,1)}</span></span></span>
     <span class="c-m r"><span class="a">${bt(h.val)}</span><br><span class="b nw ${dir(h.pl)}" style="font-weight:500">${sb(h.pl)} (${pc(h.plp,1)})</span></span>
     ${ic('chev','chev')}</button>${on?expand(h):''}</li>`}).join('')}</ul></section>
-  ${DB.sold.length?`<details class="tray sold"${sold_?' open':''}><summary class="th"><h2>ขายแล้ว</h2><span class="mut" style="font-size:14px">${DB.sold.length} ตัว</span><b class="end ${dir(T.real)}">${sb(T.real)}</b>${ic('chev','chev')}</summary><ul>
-    ${DB.sold.map(s=>`<li><details><summary><span><span class="a">${s.sym}</span><br><span class="b">${qn(s.qty)} หุ้น · ขาย ${td(s.sdate)}</span></span><span class="r"><span class="a ${dir(s.pl)}">${sb(s.pl)}</span><br><span class="b ${dir(s.pl)}">${pc(s.plp,1)}</span></span>${ic('chev','chev')}</summary>
-      <div class="in"><p>ซื้อ ${px(s.price,s.ccy)} เมื่อ ${td(s.date)}<br>ขาย ${px(s.sell,s.ccy)} ${s.n>1?`<br>รวมจาก ${s.n} ครั้งที่ซื้อ`:''}</p><button class="btn" data-act="editsale" data-id="${s.key}">แก้ไข</button><button class="btn" data-act="unsell" data-id="${s.key}">ยกเลิกการขาย</button></div></details></li>`).join('')}</ul></details>`:''}`;
+  ${soldH(T)}`;
   {const h=H.find(x=>x.sym===open_);if(h)drawStock(h)};const d=el.querySelector('.sold');if(d)d.ontoggle=()=>sold_=d.open}
 let allLots=false;
 function expand(h){const c=h.ccy,L=allLots?h.lots:h.lots.slice(0,3);return `<div class="xp"><div><div class="top"><p>ราคา ${state.prices[h.sym]&&state.prices[h.sym].at?hm(state.prices[h.sym].at):'ที่ซื้อล่าสุด'}${srcOf(h.sym)}<br>วงกลมคือวันที่ซื้อ</p>${segH('stock',rStock)}</div><div class="chart" id="c-stock" style="--sf:var(--enamel-2)"></div></div>
   <div class="det"><dl class="facts"><div><dt>ต้นทุนเฉลี่ย</dt><dd>${px(h.avg,c)}<small>${qn(h.qty)} หุ้น</small></dd></div>
-    <div><dt>ราคาคุ้มทุน</dt><dd>${px(h.be,c)}<small>รวมค่าคอมตอนขาย</small></dd></div>
-    <div class="in-row"><dt>${CLOSED?'รอบล่าสุด':'วันนี้'}</dt><dd class="${dir(h.day)}">${sb(h.day)}<small>${pc(h.dayp)}</small></dd></div><div class="in-row"><dt>สัดส่วนในพอร์ต</dt><dd>${nf(h.w,1)}%<small>ถือมา ${held(h.first)}</small></dd></div>
+    <div><dt>ราคาคุ้มทุน</dt><dd>${px(h.be,c)}<small>${c==='USD'?`คิดเป็นบาทต้อง ${px(h.beB,c)}`:'รวมค่าคอมตอนขาย'}</small></dd></div>
+    <div class="in-row"><dt>${CLOSED?'รอบล่าสุด':'วันนี้'}</dt><dd class="${dir(h.day)}">${sb(h.day)}<small>${pc(h.dpp)}</small></dd></div><div class="in-row"><dt>สัดส่วนในพอร์ต</dt><dd>${nf(h.w,1)}%<small>ถือมา ${held(h.first)}</small></dd></div>
     ${c==='USD'?`<div><dt>${PLN(h.nplp)}ในรูป $</dt><dd class="${dir(h.nplp)}">${pc(h.nplp)}<small>คิดเป็นบาท ${pc(h.plp)}</small></dd></div><div><dt>ผลจากค่าเงิน</dt><dd>${sb(h.fxe)}<small>${h.fxe<0?'บาทแข็งขึ้นจากวันที่ซื้อ':'บาทอ่อนลงจากวันที่ซื้อ'}</small></dd></div>`:''}
     <div><dt>ปันผลที่ได้แล้ว</dt><dd>${h.div?sb(h.div):'ยังไม่มี'}</dd></div><div><dt>ผลตอบแทนต่อปี</dt><dd class="${h.irr!=null?dir(h.irr):''}">${h.irr!=null?pc(h.irr,1):'–'}${h.irr==null?'<small>ถือยังไม่ครบ 1 ปี</small>':''}</dd></div></dl>
   <div class="lots"><h3>ซื้อ ${h.lots.length} ครั้ง</h3><ul>${L.map(l=>{const v=+(l.qty*h.p*(c==='USD'?FX:1)).toFixed(DP),k=+costB(l).toFixed(DP),g=v-k;return `<li><button data-lot="${l.id}" aria-label="แก้รายการซื้อ ${td(l.date)}"><span>${qn(l.qty)} หุ้น ที่ ${px(l.price,c)}<br><small>${td(l.date)}${l.note?' · '+esc(l.note):''}</small></span><span class="r ${dir(g)}" style="font-weight:500">${sb(g)}<br><small class="${dir(g)}">${pc(g/k*100)}</small></span>${ic('go')}</button></li>`}).join('')}</ul>${h.lots.length>L.length?`<button class="link" data-alllots>ดูทั้งหมด ${h.lots.length} ครั้ง</button>`:''}</div></div>
@@ -1254,7 +1288,7 @@ function openSell(sym,{lotId,key}={}){const ed=key&&DB.sold.find(s=>s.key===key)
     +dateF('d','วันที่ขาย',ed?ed.sdate:today())+fld('fx','เรตวันที่ขาย',{pre:'฿',suf:'ต่อ $1',v:(ed?ed.sfx:FX).toFixed(2)})+fld('fee','ค่าคอม',{pre:CUR[c],v:(ed?ed.sfee:0).toFixed(2)})
     +`<div class="w gsum" id="gsum" role="status"></div>`,
     input:k=>{if(k==='fx')autoFx=false;if(k==='fee')autoFee=false;if(k==='d'&&autoFx&&dOf('d'))gv('fx').value=rateOn(dOf('d')).toFixed(2);const q=gnum('q'),p=gnum('p');if(autoFee)gv('fee').value=(q*p*rateOf(c)).toFixed(2);if(dOf('d'))ghint('fx',rateHint(dOf('d')));
-      const net=(q*p-gnum('fee'))*gnum('fx');let cost=0;if(ed)cost=DB.closed.filter(l=>l.key===key).reduce((a,l)=>a+costB(l),0);else{let left=q;for(const l of [...(lot?[lot]:h.lots)].sort((a,b)=>a.date.localeCompare(b.date))){const t=Math.min(left,l.qty);cost+=costB(l)*t/l.qty;left-=t}}
+      const net=(q*p-gnum('fee'))*gnum('fx');let cost=0;if(ed)cost=DB.closed.filter(l=>l.key===key).reduce((a,l)=>a+costB(l),0);else{let left=q;for(const l of (lot?[lot]:h.lots).filter(l=>!dOf('d')||l.date<=dOf('d')).sort((a,b)=>a.date.localeCompare(b.date))){const t=Math.min(left,l.qty);cost+=costB(l)*t/l.qty;left-=t}}
       const g=net-cost;$('#gsum').innerHTML=q&&p&&q<=max+1e-7?`<span>ได้เงิน <b>฿${nf(net,2)}</b></span><span>${PLN(g)} <b class="${dir(g)}">${g>0?'+':g<0?M:''}฿${nf(g,2)} (${pc(cost?g/cost*100:0,1)})</b></span>`:'<span>ใส่จำนวนที่ขาย แล้วกำไรจะขึ้นตรงนี้</span>'},
     click:e=>{const b=e.target.closest('[data-part]');if(b){gv('q').value=+(max*b.dataset.part).toFixed(7);dirty=true;G.input('q')}},
     save:()=>{const q=gnum('q'),p=gnum('p'),d=dOf('d'),fx=gnum('fx')||1,fee=gnum('fee');if(!q)return gerr('q','ใส่จำนวนหุ้นก่อน');if(q>max+1e-7)return gerr('q',`มีแค่ ${qn(max)} หุ้น`);if(!p)return gerr('p','ใส่ราคาขายก่อน');if(!d)return gerr('d','เลือกวันที่ก่อน');if(c==='USD'&&!gnum('fx'))return gerr('fx','ใส่เรตวันที่ขาย');
@@ -1335,7 +1369,11 @@ function openSync(){if(mode==='cloud'){sheetUp({title:'ใช้กับเค�
     (window.qrcode?Promise.resolve():loadScript(QRLIB,QRSRI)).then(()=>{const b=$('#qr');if(!b||!syncKey)return;const q=window.qrcode(0,'M');q.addData(syncLink());q.make();b.innerHTML=q.createSvgTag({scalable:true,margin:0});b.hidden=false}).catch(()=>{});return}
   sheetUp({title:'ใช้กับเครื่องอื่น',saveText:'เริ่มซิงก์',focus:'l',body:`<p class="w">ตอนนี้ข้อมูลอยู่ในเบราว์เซอร์นี้อย่างเดียว ถ้ามีเครื่องที่ซิงก์อยู่แล้ว ให้เปิดเมนูนี้ในเครื่องนั้นแล้วคัดลอกลิงก์มาวาง</p>`+fld('l','ลิงก์ส่วนตัว',{w:1,text:1,at:'autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://…/#sync=…"'}),
     save:()=>{const k=keyFrom(gv('l').value);if(!k)return gerr('l','ลิงก์ไม่ครบ ลองคัดลอกใหม่ทั้งลิงก์');return()=>setTimeout(()=>pairDevice(k),80)}})}
-const ACT={sync:openSync,backup:openBackup,settings:openSettings,watch:openWatch,cash:b=>openCash(b.dataset.id),div:b=>openDiv(b.dataset.s||'',b.dataset.id),sell:b=>openSell(b.dataset.s),editsale:b=>openSell('',{key:b.dataset.id}),
+function openSplit(i){const x=MD.splits[i];if(!x)return;const L=x.ids.map(id=>state.lots.find(l=>l.id===id)).filter(Boolean),q=L.reduce((a,l)=>a+l.qty,0),p=PX[x.sym]&&PX[x.sym][0];
+  sheetUp({title:`${x.sym} ${x.ratio>=1?'แตกหุ้น':'รวมหุ้น'}`,close:'ยังไม่แน่ใจ',body:`<p class="w">เมื่อ ${td(x.date)} หุ้น 1 หุ้นกลายเป็น ${qn(x.ratio,4)} หุ้น คุณบันทึกว่าซื้อก่อนวันนั้น ${qn(q)} หุ้น เปิดแอปที่ซื้อหุ้นดูว่าตอนนี้มีกี่หุ้น</p>
+    <button type="button" class="btn pri w" data-sp="1">ตอนนี้มี ${qn(q*x.ratio)} หุ้น ปรับให้</button><button type="button" class="btn w" data-sp="">ตอนนี้มี ${qn(q)} หุ้น ถูกแล้ว</button><p class="hint w">เงินที่จ่ายไปไม่เปลี่ยน เปลี่ยนแค่จำนวนหุ้นกับราคาต่อหุ้น</p>`,
+    click:e=>{const b=e.target.closest('[data-sp]');if(!b)return;closeSheet();change(s=>{if(b.dataset.sp)Core.applySplit(s,x,p);else x.ids.forEach(id=>{const l=s.lots.find(l=>l.id===id);if(l)l.adj=x.date})},b.dataset.sp?`ปรับจำนวน ${x.sym} แล้ว`:`ใช้จำนวน ${x.sym} ตามเดิม`)}})}
+const ACT={split:b=>openSplit(+b.dataset.i),sync:openSync,backup:openBackup,settings:openSettings,watch:openWatch,cash:b=>openCash(b.dataset.id),div:b=>openDiv(b.dataset.s||'',b.dataset.id),sell:b=>openSell(b.dataset.s),editsale:b=>openSell('',{key:b.dataset.id}),
   unsell:b=>{const x=DB.sold.find(s=>s.key===b.dataset.id);if(x)change(s=>Core.unsell(s,x.key),`ยกเลิกการขาย ${x.sym} แล้ว หุ้นกลับเข้าพอร์ต`)},price:b=>openPrice(b.dataset.s||open_),chartlv:b=>openChartLv(b.dataset.s||open_),sector:b=>openSector(b.dataset.s||open_),sdiv:()=>openDiv(open_),
   fxfix:()=>{const a=MD.fxBad.map(x=>[x.l.id,x.m]);change(s=>a.forEach(([i,m])=>{const l=s.lots.find(l=>l.id===i);if(l){l.fxBuy=+m.toFixed(2);l.fxOk=true}}),'ใช้เรตตลาดของวันที่ซื้อแล้ว')},
   fxkeep:()=>{const a=MD.fxBad.map(x=>x.l.id);change(s=>a.forEach(i=>{const l=s.lots.find(l=>l.id===i);if(l)l.fxOk=true}),'ใช้เรต 36.20 ต่อไป')}};

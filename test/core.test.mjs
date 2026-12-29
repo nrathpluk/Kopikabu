@@ -19,7 +19,7 @@ const T = {
   "มูลค่า ต้นทุน กำไร และผลจากค่าเงิน"() {
     const s = mk({ lots: [lot({ fee: 5 })], prices: { NVDA: { price: 120, prev: 118, at: "2026-12-29T15:59:00Z" }, "THB=X": { price: 34, prev: 33.9, at: "2026-12-29T15:59:00Z" } } });
     const { T: t, H, DP } = Core.build(s, {}, NOW), h = H[0];
-    assert.equal(DP, 0); near(t.val, 40800); near(t.cost, 1005 * 33); near(t.pl, 40800 - 33165); near(h.avg, 100.5, 1e-9); near(t.day, 20 * 34); near(t.fxe, 1005); near(t.fxd, 120);
+    assert.equal(DP, 0); near(t.val, 40800); near(t.cost, 1005 * 33); near(t.pl, 40800 - 33165); near(h.avg, 100.5, 1e-9); near(t.day, 20 * 34); near(t.fxe, 1005); near(t.fxd, 118); // 10 หุ้น × ราคาปิดก่อนหน้า 118 × เรตที่ขยับ 0.1
   },
   "หุ้นที่ซื้อวันนี้นับกำไรจากราคาที่จ่าย"() {
     const s = mk({ lots: [lot({ date: "2026-12-29", price: 119 })], prices: { NVDA: { price: 120, prev: 110, at: "2026-12-29T15:59:00Z" } }, settings: { fxFix: 30 } });
@@ -37,8 +37,7 @@ const T = {
   "ผลตอบแทนย้อนหลังไม่พองเพราะเติมเงิน"() {
     const HX = { NVDA: [["2026-12-21", 100], ["2026-12-22", 110], ["2026-12-23", 110], ["2026-12-24", 121]], "THB=X": [["2026-12-20", 30]] };
     const s = mk({ settings: { fxFix: 30 }, lots: [lot({ date: "2026-12-21", fxBuy: 30 }), lot({ id: "b", qty: 90, price: 110, date: "2026-12-23", fxBuy: 30 })], prices: { NVDA: { price: 121, prev: 110, at: "2026-12-24T18:00:00Z" } } });
-    const { hist } = Core.build(s, HX, NOW); let r = 1; for (let i = 1; i < hist.length; i++) r *= (hist[i].v - (hist[i].f - hist[i - 1].f)) / hist[i - 1].v;
-    near(r, 1.21, 1e-6); near(hist.at(-1).v, 121 * 100 * 30);
+    const { hist } = Core.build(s, HX, NOW); near(hist.at(-1).w, 1.21, 1e-6); near(hist.at(-1).v, 121 * 100 * 30);
   },
   "ผลตอบแทนต่อปี"() { const s = mk({ settings: { fxFix: 30 }, lots: [lot({ date: "2025-12-29", fxBuy: 30 })], prices: { NVDA: { price: 110, prev: 110, at: "2026-12-29T15:00:00Z" } } }); near(Core.build(s, {}, NOW).T.irr, 10, 0.05); },
   "เงินสด"() { const s = mk({ settings: { fxFix: 34 }, lots: [lot()], cash: [{ id: "c", kind: "in", ccy: "THB", amount: 66000, fx: 33, date: "2026-09-01" }], dividends: [{ id: "d", symbol: "NVDA", ccy: "USD", gross: 10, tax: 1.5, fx: 34, date: "2026-12-01" }] }); near(Core.build(s, {}, NOW).T.cUSD, 2000 - 1000 + 8.5); },
@@ -55,6 +54,62 @@ const T = {
     assert.equal(i(m("2026-12-31T22:00:00Z").next), "2027-01-04T14:30:00.000Z"); assert.equal(i(m("2026-07-06T03:00:00Z").next), "2026-07-06T13:30:00.000Z");
   },
 };
+/* ---------- ตัวคำนวณอิสระ: จำลองทีละวันแบบตรงไปตรงมา แล้วเทียบกับ Core บนพอร์ตสุ่ม ---------- */
+let seed = 7; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296, pick = (a) => a[Math.floor(rnd() * a.length)];
+const DAYS = []; for (let t = Date.parse("2025-12-29"); t <= Date.parse("2026-12-29"); t += 864e5) { const w = new Date(t).getUTCDay(); if (w % 6) DAYS.push(new Date(t).toISOString().slice(0, 10)); }
+const walk = (p, v) => DAYS.map((d) => [d, (p *= 1 + (rnd() - 0.49) * v)]);
+function random() {
+  const HX = { AAA: walk(100, 0.05), BBB: walk(40, 0.06), CCC: walk(600, 0.03), "SPY.TR": walk(700, 0.02), "THB=X": walk(33, 0.008) }, at = (k, d) => HX[k].filter((x) => x[0] <= d).at(-1)[1];
+  const lots = [], n = 1 + Math.floor(rnd() * 8);
+  for (let i = 0; i < n; i++) {
+    const y = pick(["AAA", "BBB", "CCC"]), a = Math.floor(rnd() * DAYS.length), date = DAYS[a], l = lot({ id: "l" + i, symbol: y, qty: +(rnd() * 20 + 0.01).toFixed(7), price: at(y, date) * (0.98 + rnd() * 0.04), date, fxBuy: at("THB=X", date) * (0.99 + rnd() * 0.02), fee: rnd() < 0.5 ? rnd() * 3 : 0 });
+    if (rnd() < 0.35) { const sd = DAYS[a + Math.floor(rnd() * (DAYS.length - a))]; Object.assign(l, { status: "closed", sellPrice: at(y, sd) * (0.98 + rnd() * 0.04), sellDate: sd, fxSell: at("THB=X", sd), sellFee: rnd() }); }
+    lots.push(l);
+  }
+  const dividends = lots.filter(() => rnd() < 0.4).map((l, i) => { const a = DAYS.indexOf(l.date), e = l.sellDate ? DAYS.indexOf(l.sellDate) : DAYS.length - 1, d = DAYS[a + Math.floor(rnd() * (e - a + 1))]; return { id: "d" + i, symbol: l.symbol, ccy: "USD", gross: 2, tax: 0.3, fx: at("THB=X", d), date: d }; });
+  const q = (k) => ({ price: HX[k].at(-1)[1], prev: HX[k].at(-2)[1], at: "2026-12-29T15:59:00Z" });
+  return { HX, at, s: mk({ lots, dividends, prices: Object.fromEntries(Object.keys(HX).map((k) => [k, q(k)])) }) };
+}
+T["พอร์ตสุ่ม 400 แบบ ตรงกับตัวคำนวณอิสระทุกยอด"] = () => {
+  let checked = 0;
+  for (let k = 0; k < 400; k++) {
+    const { HX, at, s } = random(), m = Core.build(s, HX, NOW), { T: t, H, hist } = m, D = DAYS.at(-1), Y = DAYS.at(-2), tol = 0.02 * (H.length + s.lots.length + s.dividends.length + 2) * (m.DP ? 1 : 100);
+    const fx = at("THB=X", D), fy = at("THB=X", Y), open = s.lots.filter((l) => l.status === "open"), shut = s.lots.filter((l) => l.status === "closed");
+    const paid = (l) => (l.qty * l.price + l.fee) * l.fxBuy, got = (l) => (l.qty * l.sellPrice - l.sellFee) * l.fxSell, sum = (a, f) => a.reduce((x, y) => x + f(y), 0);
+    const val = sum(open, (l) => l.qty * at(l.symbol, D) * fx), dv = sum(s.dividends, (d) => 1.7 * d.fx);
+    near(t.val, val, tol); near(t.cost, sum(open, paid), tol); near(t.all, val + sum(shut, got) + dv - sum(s.lots, paid), tol);
+    /* กำไรวันนี้ + ผลค่าเงินวันนี้ = มูลค่าที่เปลี่ยนไปจริงของหุ้นที่ยังถือ (ไม่นับที่ขายวันนี้) */
+    const v0 = sum(open.filter((l) => l.date < D), (l) => l.qty * at(l.symbol, Y) * fy), new_ = sum(open.filter((l) => l.date === D), (l) => l.qty * l.price * l.fxBuy);
+    near(sum(H, (h) => h.day) + sum(H, (h) => h.fxd), val - v0 - new_, tol);
+    /* ผลตอบแทนแบบกองทุนรวม: ออกหน่วยเมื่อเงินเข้า ไถ่ถอนเมื่อเงินออก แล้วดูราคาต่อหน่วย */
+    let nav = 1, units = 0; const spy = new Map();
+    for (const d of DAYS) {
+      units += sum(s.lots.filter((l) => l.date === d), paid) / nav;
+      s.lots.filter((l) => l.date === d).forEach((l) => spy.set(l.id, paid(l) / (at("SPY.TR", d) * at("THB=X", d))));
+      if (!units) continue;
+      const out = sum(shut.filter((l) => l.sellDate === d), got) + sum(s.dividends.filter((x) => x.date === d), (x) => 1.7 * x.fx);
+      const held = sum(s.lots.filter((l) => l.date <= d && !(l.sellDate && l.sellDate <= d)), (l) => l.qty * at(l.symbol, d) * at("THB=X", d));
+      nav = (held + out) / units; units = held ? units - out / nav : 0;
+      const h = hist.find((x) => x.d === d); if (h) { near(h.w / nav, 1, 2e-4); near(h.v, held, tol); checked++; }
+    }
+    /* S&P 500: ถือหน่วย SPY จริงต่อการซื้อแต่ละครั้ง */
+    near(t.bpl, sum(s.lots, (l) => { const e = l.sellDate || D; return spy.get(l.id) * at("SPY.TR", e) * at("THB=X", e) - paid(l); }), tol);
+    if (open.length) near(hist.at(-1).b, sum(open, (l) => spy.get(l.id) * at("SPY.TR", D) * fx), tol);
+  }
+  assert.ok(checked > 20000, "ตรวจ " + checked + " วัน");
+};
+T["ผลตอบแทนต่อปีทำให้เงินเข้าออกหักล้างกันพอดี"] = () => {
+  for (let k = 0; k < 200; k++) { const { HX, s } = random(); s.lots[0].date = "2025-12-29"; const m = Core.build(s, HX, NOW); if (m.T.irr == null) continue; const y = (d) => (Date.parse(d) - Date.parse("2025-12-29")) / 31557600000, g = 1 + m.T.irr / 100; let v = m.T.val / g ** y("2026-12-29"), size = 0;
+    s.lots.forEach((l) => { const c = (l.qty * l.price + l.fee) * l.fxBuy; v -= c / g ** y(l.date); size += c; if (l.sellDate) v += (l.qty * l.sellPrice - l.sellFee) * l.fxSell / g ** y(l.sellDate); }); s.dividends.forEach((d) => (v += 1.7 * d.fx / g ** y(d.date))); near(v / size, 0, 1e-4); }
+};
+T["ขายหมดในวันนี้ % ต้องเทียบกับมูลค่าที่ขาย"] = () => { const s = mk({ settings: { fxFix: 30 }, lots: [lot({ status: "closed", sellPrice: 105, sellDate: "2026-12-29", fxSell: 30, sellFee: 0 }), lot({ id: "b", symbol: "KO", qty: 1, price: 50 })], prices: { NVDA: { price: 104, prev: 100, at: "2026-12-29T15:00:00Z" }, KO: { price: 50, prev: 50, at: "2026-12-29T15:00:00Z" } } }); const t = Core.build(s, {}, NOW).T; near(t.day, 1500); near(t.dayp, 5 / 1.05, 0.001); };
+T["หุ้นที่ราคายังเป็นของเมื่อวานไม่ถูกนับเป็นกำไรวันนี้"] = () => { const s = mk({ settings: { fxFix: 30 }, lots: [lot(), lot({ id: "b", symbol: "KO", qty: 1, price: 50 })], prices: { NVDA: { price: 104, prev: 100, at: "2026-12-28T20:00:00Z" }, KO: { price: 51, prev: 50, at: "2026-12-29T15:00:00Z" } } }); near(Core.build(s, {}, NOW).T.day, 30); };
+T["บันทึกซื้อก่อนตลาดเปิด กราฟไม่กระโดด"] = () => { const HX = { NVDA: [["2026-12-24", 100], ["2026-12-28", 100]], "THB=X": [["2026-12-01", 30]] }; const s = mk({ settings: { fxFix: 30 }, lots: [lot({ date: "2026-12-24", fxBuy: 30 }), lot({ id: "b", qty: 90, date: "2026-12-29", fxBuy: 30 })], prices: { NVDA: { price: 100, prev: 100, at: "2026-12-28T21:00:00Z" } } }); near(Core.build(s, HX, Date.parse("2026-12-29T06:00:00Z")).hist.at(-1).w, 1, 1e-9); };
+T["แตกหุ้น 10 ต่อ 1 เงินเท่าเดิม และเลิกถาม"] = () => {
+  const SP = { NVDA: [["2026-11-02", 10]] }, s = mk({ lots: [lot({ fee: 3 }), lot({ id: "n", date: "2026-11-02" })], targets: { NVDA: { buy: 90, sell: 12 } } }); let d = Core.splitsDue(s, SP, "2026-12-29"); assert.equal(d.length, 1); assert.equal(d[0].ids.join(), "a");
+  Core.applySplit(s, d[0], 10.5); near(s.lots[0].qty, 100, 1e-9); near(s.lots[0].price, 10, 1e-9); assert.equal(s.lots[1].qty, 10); near(s.targets.NVDA.buy, 9, 1e-9); assert.equal(s.targets.NVDA.sell, 12); assert.equal(Core.splitsDue(Core.normalize(s), SP, "2026-12-29").length, 0);
+};
+T["วันตลาดปิดครึ่งวัน"] = () => { const m = Core.market(Date.parse("2027-11-26T17:00:00Z")); assert.equal(m.open, true); assert.equal(new Date(m.next).toISOString(), "2027-11-26T18:00:00.000Z"); assert.equal(Core.market(Date.parse("2027-11-26T19:00:00Z")).open, false); };
 let bad = 0;
 for (const [n, f] of Object.entries(T)) try { f(); console.log("ผ่าน  " + n); } catch (e) { bad++; console.log("ไม่ผ่าน  " + n + "\n   " + e.message); }
 process.exit(bad ? 1 : 0);
