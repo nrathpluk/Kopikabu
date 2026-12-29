@@ -80,7 +80,9 @@ b{font-weight:600}
 .nav a:hover{background:color-mix(in srgb,var(--enamel) 45%,transparent)}
 .nav a[aria-current=page]{background:var(--nav-on);color:var(--rim-text);font-weight:600}
 .badge{margin-left:auto;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--slip);color:var(--slip-ink);font:600 12px/22px var(--f);text-align:center;box-shadow:0 0 0 1px var(--slip-line)}
-.sync{margin-top:auto;padding:16px 20px;font-size:13px;line-height:1.4;color:var(--ink-2);display:flex;gap:10px;align-items:center}
+.qrb{margin:auto 12px 0;display:flex;align-items:center;gap:12px;min-height:48px;padding:0 12px;border-radius:10px;border:1.5px solid var(--edge);background:var(--enamel);color:var(--ink);font-weight:500;text-align:left}
+.qrb:hover{background:var(--enamel-2)}
+.sync{padding:12px 20px 16px;font-size:13px;line-height:1.4;color:var(--ink-2);display:flex;gap:10px;align-items:center}
 .sdot{width:9px;height:9px;border-radius:50%;background:var(--rim);flex:none}
 .sdot.local{background:none;box-shadow:inset 0 0 0 2px var(--ink-3)}
 .sdot.error{background:var(--loss)}
@@ -471,6 +473,7 @@ dialog::backdrop{background:rgb(20 12 8/.58)}
   .nav{padding:0 4px}
   .nav a{flex-direction:column;gap:3px;height:60px;padding:0;justify-content:center;font-size:12px;line-height:1.3;text-align:center}
   .badge{position:absolute;top:4px;right:8px;margin:0;min-width:20px;height:20px;line-height:20px}
+  .qrb{margin:auto 6px 0;flex-direction:column;gap:3px;padding:7px 2px;justify-content:center;font-size:12px;line-height:1.3;text-align:center}
   .sync span{display:none}.sync{justify-content:center}
   .wrap{margin-left:78px;padding:0 24px 40px}
   .menu{right:24px}
@@ -480,7 +483,7 @@ dialog::backdrop{background:rgb(20 12 8/.58)}
 @media(max-width:979px){.two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){
   .side{inset:auto 0 0 0;width:auto;flex-direction:row;background:var(--enamel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-  .side .brand,.sync,.side .floor{display:none}
+  .side .brand,.qrb,.sync,.side .floor{display:none}
   .nav{flex:1;flex-direction:row;gap:0;padding:0 4px}
   .nav a{flex:1 1 0;height:60px;border-radius:0;min-width:0;white-space:nowrap}
   .nav a[aria-current=page]{background:none}
@@ -533,7 +536,7 @@ dialog::backdrop{background:rgb(20 12 8/.58)}
 @media(max-height:480px){
   .fh{min-height:48px;padding-block:2px}.ff{padding-block:4px}.form{max-height:calc(var(--vvh,100dvh) - 8px)}
 }
-@media(max-height:480px) and (min-width:761px){.brand{height:52px}.floor,.sync{display:none}.nav a{height:52px}.fb{grid-template-columns:minmax(0,1fr) 300px}}
+@media(max-height:480px) and (min-width:761px){.brand{height:52px}.floor,.sync,.qrb{display:none}.nav a{height:52px}.fb{grid-template-columns:minmax(0,1fr) 300px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.arrive{animation-timing-function:steps(1)}.spin .ic{animation-duration:2.4s}}
 
 /* ---------- เป้าหมาย ปันผลข้างหน้า สำเนา ---------- */
@@ -616,6 +619,7 @@ button.sync{text-align:left}button.sync:hover{color:var(--ink)}
     <symbol id="i-chart" viewBox="0 0 20 20"><path d="M3 14l4.500-5 3.500 3L17 5M3 17h14"/></symbol>
     <symbol id="i-bell" viewBox="0 0 20 20"><path d="M10 3a4.500 4.500 0 0 1 4.500 4.500c0 4 1.500 5.500 2 6H3.500c.5-.5 2-2 2-6A4.500 4.500 0 0 1 10 3ZM8 16.500a2.100 2.100 0 0 0 4 0"/></symbol>
     <symbol id="i-scan" viewBox="0 0 20 20"><path d="M3 7V4.500A1.500 1.500 0 0 1 4.500 3H7M13 3h2.500A1.500 1.500 0 0 1 17 4.500V7M17 13v2.500a1.500 1.500 0 0 1-1.500 1.500H13M7 17H4.500A1.500 1.500 0 0 1 3 15.500V13M6.500 8h7M6.500 12h4.500"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 20 20"><path d="M3 3h5v5H3ZM12 3h5v5h-5ZM3 12h5v5H3ZM12 12h2v2M17 12v2M12 17h2M17 17h-.01"/></symbol>
     <symbol id="i-tag" viewBox="0 0 20 20"><path d="M3 3.500h6l8 8-5.500 5.500-8-8ZM6.500 7h.01"/></symbol>
   </defs>
 </svg>
@@ -623,6 +627,7 @@ button.sync{text-align:left}button.sync:hover{color:var(--ink)}
 <aside class="side">
   <div class="brand"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><b>Kopikabu</b></div>
   <nav class="nav" id="nav" aria-label="เมนูหลัก"></nav>
+  <button class="qrb" data-act="sync" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-qr"/></svg><span class="qrt">QR เชื่อม<wbr><span class="nw">มือถือ</span></span></button>
   <button class="sync" data-act="sync" aria-label="ซิงก์กับเครื่องอื่น"><i class="sdot"></i><span class="stx"></span></button>
   <div class="floor" aria-hidden="true"></div>
 </aside>
@@ -653,8 +658,8 @@ button.sync{text-align:left}button.sync:hover{color:var(--ink)}
 <div class="menu" id="menu" popover>
   <p><i class="sdot"></i><span class="stx"></span></p>
   <button data-refresh><svg class="ic"><use href="#i-re"/></svg>อัปเดตราคา</button>
+  <button data-act="sync"><svg class="ic"><use href="#i-qr"/></svg><span class="qrt">QR เชื่อม<wbr><span class="nw">มือถือ</span></span></button>
   <button data-act="slip"><svg class="ic"><use href="#i-scan"/></svg>อ่านจากสลิป</button>
-  <button data-act="sync"><svg class="ic"><use href="#i-link"/></svg>ใช้กับเครื่องอื่น</button>
   <button data-act="alerts"><svg class="ic"><use href="#i-bell"/></svg>แจ้งเตือน</button>
   <button data-act="backup"><svg class="ic"><use href="#i-save"/></svg>สำรองข้อมูล</button>
   <button data-act="settings"><svg class="ic"><use href="#i-set"/></svg>ตั้งค่า</button>
@@ -994,7 +999,7 @@ const hm=t=>{const d=new Date(t),h=String(d.getHours()).padStart(2,'0')+':'+Stri
 /* ================= STORE: เก็บในเครื่อง + ซิงก์ผ่าน Supabase ================= */
 const KEY='stock-cost-book-v1',SYNCKEY='kopikabu-sync-key',BASEKEY='kopikabu-synced',HISTKEY='kopikabu-hist3',PUSHKEY='kopikabu-push',THEMEKEY='kopikabu-theme';
 const SUPA={url:'https://ssrfxqpdkmjvxoebmgzi.supabase.co',key:'sb_publishable_bkE2mK3Ljaawju-3bVYQRg_M7KFuvfN'};
-const QRLIB='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',QRSRI='sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k';
+const QRLIB='/qrcode.js';
 const {FXS,BX,uid,clone,same,symOf,pos}=Core;
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 const parse=(t,d)=>{try{return JSON.parse(t)||d}catch(e){return d}};
@@ -1008,7 +1013,7 @@ function persist(prices){if(!prices){state.updatedAt=new Date().toISOString();st
 /* แก้ข้อมูลทุกครั้งผ่านตรงนี้ จึงกดเลิกทำได้เสมอ */
 function change(fn,msg){const a=Core.owned(state);if(fn(state)===false)return false;const b=Core.owned(state);persist();
   if(msg)toast(msg,()=>{Core.revert(state,a,b);persist();toast('เลิกทำแล้ว')});return true}
-function setChip(k,t){SYNC=k;SYNCTXT=t;document.querySelectorAll('.stx').forEach(e=>e.textContent=t);document.querySelectorAll('.sdot').forEach(e=>e.className='sdot '+k);$('#more').setAttribute('aria-label','เมนูเพิ่มเติม '+t)}
+function setChip(k,t){SYNC=k;SYNCTXT=t;document.querySelectorAll('.stx').forEach(e=>e.textContent=t);document.querySelectorAll('.sdot').forEach(e=>e.className='sdot '+k);document.querySelectorAll('.qrt').forEach(e=>e.innerHTML=k==='local'?'เชื่อมกับ<wbr><span class="nw">เครื่องอื่น</span>':'QR เชื่อม<wbr><span class="nw">มือถือ</span>');$('#more').setAttribute('aria-label','เมนูเพิ่มเติม '+t)}
 const synced=()=>setChip('ok','ซิงก์ล่าสุด '+hm(Date.now()));
 let baseCopy=parse(ls.get(BASEKEY),null);
 function setBase(s){baseCopy=s?{updatedAt:s.updatedAt,...Core.owned(s)}:null;baseCopy?ls.set(BASEKEY,JSON.stringify(baseCopy)):ls.del(BASEKEY)}
@@ -1474,12 +1479,12 @@ function openBackup(){const json=JSON.stringify(state,null,1);let got=null;sheet
     const r=parse(t,null);if(!r||!Array.isArray(r.lots)){m.textContent='นี่ไม่ใช่ข้อมูลสำรองของ Kopikabu ยังไม่ได้เปลี่ยนอะไร';return}got=Core.normalize({...r,isSample:false});m.textContent=`ในไฟล์มี ${countOf(got)} กดปุ่มข้างล่างเพื่อแทนที่ข้อมูลตอนนี้`}});
   if(mode==='cloud')rpc('backup_list',{p_key:syncKey}).then(a=>{const e=$('#gbk');if(!e||!a.length)return;e.innerHTML=`<h3 class="sub">กู้จากสำเนาอัตโนมัติ</h3><ul class="bks">${a.slice(0,14).map(x=>`<li><span>${hm(x.at)}<small>ซื้อ ${x.lots} รายการ เฝ้าดู ${x.watch} ตัว</small></span><button type="button" class="btn" data-bk="${+x.id}">เลือก</button></li>`).join('')}</ul>`}).catch(()=>{})}
 function copy(t,b){const o=b.textContent,ok=()=>{b.textContent='คัดลอกแล้ว';setTimeout(()=>b.textContent=o,2000)};(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(ok,()=>window.prompt('คัดลอกข้อความนี้',t))}
-const loadScript=(src,sri)=>new Promise((y,n)=>{const e=document.createElement('script');e.src=src;e.integrity=sri;e.crossOrigin='anonymous';e.onload=y;e.onerror=n;document.head.append(e)});
-function openSync(){if(mode==='cloud'){sheetUp({title:'ใช้กับเครื่องอื่น',body:`<p class="w">สแกนด้วยกล้องมือถือครั้งเดียว พอร์ตจะตรงกันทุกเครื่องโดยไม่ต้องล็อกอิน</p><div class="w qr" id="qr" hidden></div><button type="button" class="btn pri w" data-cp>คัดลอกลิงก์ส่วนตัว</button>
-    <p class="w hint">ใครมีลิงก์นี้จะเห็นและแก้พอร์ตได้ อย่าส่งให้คนอื่น ถ้าติดตั้งเป็นแอปบน iPhone ให้เปิดแอป เข้าเมนูใช้กับเครื่องอื่น แล้ววางลิงก์นี้</p><div class="w hr"></div><button type="button" class="btn w" data-off>เลิกซิงก์เครื่องนี้</button><p class="w hint">ข้อมูลที่ซิงก์ไว้และข้อมูลในเครื่องนี้ยังอยู่ครบ</p>`,
+const loadScript=src=>new Promise((y,n)=>{const e=document.createElement('script');e.src=src;e.onload=y;e.onerror=()=>{e.remove();n()};document.head.append(e)});
+function openSync(){if(mode==='cloud'){sheetUp({title:'QR เชื่อมมือถือ',body:`<p class="w">เปิดกล้องมือถือแล้วส่องที่รูปนี้ ทำครั้งเดียว พอร์ตจะตรงกันทุกเครื่อง</p><div class="w qr" id="qr" role="img" aria-label="QR ลิงก์ส่วนตัว" hidden></div><p class="w" role="status" id="qrmsg">กำลังสร้าง QR</p><button type="button" class="btn pri w" data-cp>คัดลอกลิงก์ส่วนตัว</button>
+    <p class="w hint">ใครมี QR หรือลิงก์นี้จะเห็นและแก้พอร์ตได้ อย่าส่งให้คนอื่น</p><p class="w hint">iPhone จะเปิดใน Safari ถ้าใช้ไอคอนบนหน้าจอโฮม ให้คัดลอกลิงก์จากหน้านี้ใน Safari แล้วเปิดแอป กด ⋯ เลือก “เชื่อมกับเครื่องอื่น” แล้ววาง</p><div class="w hr"></div><button type="button" class="btn w" data-off>เลิกซิงก์เครื่องนี้</button><p class="w hint">ข้อมูลที่ซิงก์ไว้และข้อมูลในเครื่องนี้ยังอยู่ครบ</p>`,
     click:e=>{const b=e.target.closest('[data-cp]');if(b)copy(syncLink(),b);if(e.target.closest('[data-off]')){pushOff();clearTimeout(saveTimer);saveTimer=null;ls.del(SYNCKEY);setBase(null);syncKey='';mode='local';setChip('local','เก็บในเครื่องนี้');closeSheet();toast('เลิกซิงก์เครื่องนี้แล้ว')}}});
-    (window.qrcode?Promise.resolve():loadScript(QRLIB,QRSRI)).then(()=>{const b=$('#qr');if(!b||!syncKey)return;const q=window.qrcode(0,'M');q.addData(syncLink());q.make();b.innerHTML=q.createSvgTag({scalable:true,margin:0});b.hidden=false}).catch(()=>{});return}
-  sheetUp({title:'ใช้กับเครื่องอื่น',saveText:'เริ่มซิงก์',focus:'l',body:`<p class="w">ตอนนี้ข้อมูลอยู่ในเบราว์เซอร์นี้อย่างเดียว ถ้ามีเครื่องที่ซิงก์อยู่แล้ว ให้เปิดเมนูนี้ในเครื่องนั้นแล้วคัดลอกลิงก์มาวาง</p>`+fld('l','ลิงก์ส่วนตัว',{w:1,text:1,at:'autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://…/#sync=…"'}),
+    (window.qrcode?Promise.resolve():loadScript(QRLIB)).then(()=>{const b=$('#qr');if(!b||!syncKey)return;const q=window.qrcode(0,'M');q.addData(syncLink());q.make();b.innerHTML=q.createSvgTag({scalable:true,margin:0});b.hidden=false;$('#qrmsg').remove()}).catch(()=>{const m=$('#qrmsg');if(m)m.textContent='สร้าง QR ไม่ได้ เช็คอินเทอร์เน็ตแล้วเปิดหน้านี้ใหม่ หรือใช้ปุ่มคัดลอกลิงก์แทน'});return}
+  sheetUp({title:'เชื่อมกับเครื่องอื่น',saveText:'เริ่มซิงก์',focus:'l',body:`<p class="w">เครื่องนี้ยังไม่ได้ซิงก์ จึงยังไม่มี QR ให้สแกน เปิดเครื่องที่ซิงก์อยู่แล้ว กด “QR เชื่อมมือถือ” คัดลอกลิงก์ส่วนตัว แล้วนำมาวางที่นี่</p>`+fld('l','ลิงก์ส่วนตัว',{w:1,text:1,at:'autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://…/#sync=…"'}),
     save:()=>{const k=keyFrom(gv('l').value);if(!k)return gerr('l','ลิงก์ไม่ครบ ลองคัดลอกใหม่ทั้งลิงก์');return()=>setTimeout(()=>pairDevice(k),80)}})}
 function openSplit(i){const x=MD.splits[i];if(!x)return;const L=x.ids.map(id=>state.lots.find(l=>l.id===id)).filter(Boolean),q=L.reduce((a,l)=>a+l.qty,0),p=PX[x.sym]&&PX[x.sym][0];
   sheetUp({title:`${x.sym} ${x.ratio>=1?'แตกหุ้น':'รวมหุ้น'}`,close:'ยังไม่แน่ใจ',body:`<p class="w">เมื่อ ${td(x.date)} หุ้น 1 หุ้นกลายเป็น ${qn(x.ratio,4)} หุ้น คุณบันทึกว่าซื้อก่อนวันนั้น ${qn(q)} หุ้น เปิดแอปที่ซื้อหุ้นดูว่าตอนนี้มีกี่หุ้น</p>
