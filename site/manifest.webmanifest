@@ -1,16 +1,16 @@
 {
-  "name": "Kopikabu — นั่งจิบกาแฟดูหุ้น",
+  "name": "Kopikabu นั่งจิบกาแฟดูหุ้น",
   "short_name": "Kopikabu",
-  "description": "นั่งจิบกาแฟดูหุ้น — บันทึกต้นทุน กำไร/ขาดทุน ปันผล และจุดรับ",
+  "description": "สมุดบันทึกพอร์ตหุ้น US ส่วนตัว ต้นทุน กำไร ปันผล และจุดรับ",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#EDEFF3",
-  "theme_color": "#1D5A72",
+  "background_color": "#DDE7E1",
+  "theme_color": "#DDE7E1",
   "lang": "th",
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

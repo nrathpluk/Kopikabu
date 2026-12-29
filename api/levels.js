@@ -1,8 +1,8 @@
-// คำนวณระดับราคาจากกราฟย้อนหลัง 1 ปี (ข้อมูลจาก Yahoo Finance ใช้ได้ทั้งหุ้นไทยและ US)
+// คำนวณระดับราคาจากกราฟย้อนหลัง 1 ปี (ข้อมูลจาก Yahoo Finance)
 //   1) จุดที่เคยเด้ง — swing low/high แบบ fractal แล้วรวมจุดที่ราคาใกล้กันเป็นระดับเดียว
 //   2) Pivot points สูตรคลาสสิก คำนวณจากสัปดาห์และเดือนที่จบไปแล้ว
 // เป็นการคำนวณเชิงกลจากราคาในอดีตเท่านั้น ไม่ใช่คำแนะนำการลงทุน
-// GET /api/levels?symbol=PTT.BK
+// GET /api/levels?symbol=NVDA
 
 const YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/";
 const K = 5;          // ต้องเป็นจุดต่ำ/สูงสุดในช่วง ±5 แท่ง ถึงจะนับเป็นจุดกลับตัว
@@ -24,7 +24,7 @@ async function bars(sym) {
     }
   });
   if (out.length < 30) throw new Error("not_enough_history");
-  return { bars: out, price: res.meta.regularMarketPrice, ccy: res.meta.currency || "THB" };
+  return { bars: out, price: res.meta.regularMarketPrice, ccy: res.meta.currency || "USD" };
 }
 
 function pivotsOf(group) {
@@ -78,11 +78,11 @@ function swingLevels(bs) {
 module.exports = async (req, res) => {
   const sym = String((req.query && req.query.symbol) || "").trim().toUpperCase();
   if (!/^[A-Z0-9.\-&]{1,15}$/.test(sym)) {
-    res.status(400).json({ error: "ต้องส่ง symbol เช่น ?symbol=PTT.BK" });
+    res.status(400).json({ error: "ต้องส่ง symbol เช่น ?symbol=NVDA" });
     return;
   }
   try {
-    const { bars: bs, price, ccy } = await bars(sym);
+    const { bars: bs, price, ccy } = await bars(sym.replace(/\./g, "-"));
     const levels = [];
 
     const sw = swingLevels(bs);
