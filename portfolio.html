@@ -474,7 +474,7 @@ footer{color:var(--ink-3); font-size:12.5px; display:flex; gap:14px; flex-wrap:w
 const KEY="stock-cost-book-v1", TIPKEY="scb-tip-seen", TABKEY="scb-tab", DOC="portfolio/main", DAY=86400000;
 const SUPA={url:"https://ssrfxqpdkmjvxoebmgzi.supabase.co",
             key:"sb_publishable_bkE2mK3Ljaawju-3bVYQRg_M7KFuvfN"};
-const SYNCKEY="kopikabu-sync-key", QRLIB="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js",
+const SYNCKEY="kopikabu-sync-key", BASEKEY="kopikabu-synced", QRLIB="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js",
       QRSRI="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k";
 const CCY={THB:{s:"฿"}, USD:{s:"$"}};
 const SECTORS=["พลังงาน","ปิโตรเคมี","ธนาคาร","เงินทุนและหลักทรัพย์","ประกันภัย","พาณิชย์","อาหารและเครื่องดื่ม",
@@ -612,9 +612,11 @@ let mode="local", syncKey="", pulling=false;
 
 /* ---------- persistence ---------- */
 function saveLocal(){ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} }
-function persist(){
-  state.updatedAt=new Date().toISOString();
-  saveLocal(); render(); pushRemote();
+function persist(opt){
+  // updatedAt คือเวลาที่เจ้าของแก้รายการ การอัปเดตราคาอัตโนมัติจึงไม่นับ
+  // ไม่งั้นเครื่องที่ข้อมูลเก่าจะดูใหม่กว่าแล้วทับของอีกเครื่อง
+  if(!(opt&&opt.pricesOnly)) state.updatedAt=new Date().toISOString();
+  snapshotToday(); saveLocal(); render(); pushRemote();
 }
 function pushRemote(now){
   if(mode==="artifact"&&dbDoc){
@@ -631,8 +633,12 @@ function pushRemote(now){
     const go=async()=>{
       saveTimer=null;
       try{
-        const newer=await rpc("sync_push",{p_key:syncKey, p_data:state});
-        if(newer) adopt(normalize(newer));     // เครื่องอื่นแก้ไว้ใหม่กว่า
+        for(let i=0;i<4;i++){
+          const sent=JSON.parse(JSON.stringify(state));
+          const theirs=await rpc("sync_push",{p_key:syncKey, p_data:sent, p_base:baseAt()});
+          if(!theirs){ setBase(sent); break; }
+          reconcile(normalize(theirs));          // เครื่องอื่นแก้ไว้ระหว่างนี้ รวมกันแล้วส่งใหม่
+        }
         setChip("on","ซิงก์แล้ว");
       }catch(e){ syncFailed(e); }
     };
@@ -1287,7 +1293,7 @@ async function fetchQuotes(scope, quiet){
     });
     const errs=Object.keys(j.errors||{});
     state.lastQuote=new Date().toISOString();
-    if(n) persist(); else render();
+    if(n) persist({pricesOnly:true}); else render();
     if(!quiet){
       const noKey=errs.some(k=>j.errors[k]==="no_key");
       toast(noKey ? "หุ้นไทยอัปเดตแล้ว · หุ้น US ยังไม่ได้ตั้งค่า FINNHUB_KEY บน Vercel"
@@ -1393,7 +1399,7 @@ function openModal(title,body,onOk,okLabel){
     const ok=host.querySelector("[data-ok]");
     ok.onclick=()=>onOk(host.querySelector(".mbody"));
     host.querySelector(".mbody").addEventListener("keydown",e=>{
-      if(e.key==="Enter"&&e.target.tagName!=="TEXTAREA"){ e.preventDefault(); ok.click(); }});
+      if(e.key==="Enter"&&!e.isComposing&&e.target.matches("input:not([type=checkbox])")){ e.preventDefault(); ok.click(); }});
   }
   const first=host.querySelector("input,textarea,select"); if(first) first.focus();
   return host;
@@ -1895,12 +1901,68 @@ function syncFailed(e){
 }
 const syncLink=()=>location.origin+"/#sync="+syncKey;
 function keyFrom(text){ const m=String(text||"").match(/(?:#sync=|^\s*)([A-Za-z0-9_-]{40,100})\s*$/); return m?m[1]:""; }
+/* สำเนาล่าสุดที่ตรงกับคลาวด์ ใช้ดูว่าแต่ละเครื่องแก้อะไรไปบ้าง */
+let baseCopy=null;
+try{ baseCopy=JSON.parse(localStorage.getItem(BASEKEY)||"null"); }catch(e){}
+const baseAt=()=>baseCopy?baseCopy.updatedAt:null;
+function setBase(s2){
+  baseCopy=s2?clone({updatedAt:s2.updatedAt, lots:s2.lots, dividends:s2.dividends, cash:s2.cash, watch:s2.watch,
+    targets:s2.targets, sectors:s2.sectors, settings:s2.settings}):null;
+  try{ baseCopy?localStorage.setItem(BASEKEY,JSON.stringify(baseCopy)):localStorage.removeItem(BASEKEY); }catch(e){}
+}
+const clone=v=>JSON.parse(JSON.stringify(v));
+const same=(a,b)=>canon(a)===canon(b);
+function canon(v){
+  if(Array.isArray(v)) return "["+v.map(canon).join()+"]";
+  if(v&&typeof v==="object") return "{"+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>k+":"+canon(v[k])).join()+"}";
+  return JSON.stringify(v)||"null";
+}
+/* รวมทีละรายการ: ฝั่งที่แก้หรือลบไปจากสำเนาเดิมเป็นฝ่ายชนะ ถ้าแก้ทั้งคู่ใช้ของที่แก้ทีหลัง */
+function mergeMaps(base,mine,theirs,mineNewer){
+  const out={};
+  new Set([...Object.keys(theirs),...Object.keys(mine)]).forEach(k=>{
+    const b=base[k], m=mine[k], t=theirs[k];
+    let v;
+    if(same(m,t)) v=t; else if(same(m,b)) v=t; else if(same(t,b)) v=m;
+    else v=m===undefined?t:t===undefined?m:(mineNewer?m:t);
+    if(v!==undefined) out[k]=v;
+  });
+  return out;
+}
+/* ราคาและประวัติรายวันไม่ใช่สิ่งที่เจ้าของแก้ เก็บของทั้งสองเครื่องรวมกัน */
+function withHistory(main,other){
+  const byDay=(a,b)=>{ const m=new Map(); (b||[]).concat(a||[]).forEach(x=>m.set(x.d,x));
+    return [...m.values()].sort((x,y)=>x.d<y.d?-1:1); };
+  const t=p=>{ const v=p&&new Date(p.at).getTime(); return v>0?v:0; };
+  main.snaps=byDay(main.snaps,other.snaps).slice(-1000);
+  Object.keys(other.phist).forEach(k=>{ main.phist[k]=byDay(main.phist[k],other.phist[k]).slice(-400); });
+  Object.keys(other.prices).forEach(k=>{ if(t(other.prices[k])>t(main.prices[k])) main.prices[k]=other.prices[k]; });
+  if(String(other.lastQuote)>String(main.lastQuote)) main.lastQuote=other.lastQuote;
+  return main;
+}
+function reconcile(remote){
+  const before=canon(state), theyEdited=remote.updatedAt!==baseAt(), iEdited=state.updatedAt!==baseAt();
+  if(state.isSample||(theyEdited&&!iEdited)||state.updatedAt===remote.updatedAt)
+    state=state.isSample?remote:withHistory(remote,state);
+  else if(theyEdited){
+    const mine=state, b=baseCopy||{}, newer=new Date(mine.updatedAt)>new Date(remote.updatedAt), out=withHistory(clone(remote),mine);
+    const byId=a=>Object.fromEntries((a||[]).map(x=>[x.id,x]));
+    ["lots","dividends","cash","watch"].forEach(k=>{ out[k]=Object.values(mergeMaps(byId(b[k]),byId(mine[k]),byId(remote[k]),newer)); });
+    ["targets","sectors","settings"].forEach(k=>{ out[k]=mergeMaps(b[k]||{},mine[k],remote[k],newer); });
+    setBase(remote);
+    out.updatedAt=new Date().toISOString(); state=out;
+    saveLocal(); render(); return true;          // ต้องส่งผลที่รวมแล้วขึ้นคลาวด์
+  }
+  else withHistory(state,remote);
+  setBase(remote);
+  if(canon(state)!==before){ saveLocal(); render(); }
+  return iEdited&&!theyEdited;
+}
 async function pullCloud(){
   if(mode!=="cloud"||pulling||saveTimer) return;
   pulling=true;
   try{
-    const remote=normalize(await rpc("sync_pull",{p_key:syncKey}));
-    if(!adopt(remote)&&new Date(state.updatedAt)>new Date(remote.updatedAt)) await pushRemote(true);
+    if(reconcile(normalize(await rpc("sync_pull",{p_key:syncKey})))) await pushRemote(true);
     else setChip("on","ซิงก์แล้ว");
   }catch(e){ syncFailed(e); }
   finally{ pulling=false; }
@@ -1917,7 +1979,7 @@ async function pairDevice(key){
   }
   const start=useRemote=>{
     syncKey=key; try{ localStorage.setItem(SYNCKEY,key); }catch(e){}
-    mode="cloud";
+    mode="cloud"; setBase(remote);
     if(useRemote){ state=remote; saveLocal(); render(); setChip("on","ซิงก์แล้ว"); }
     else persist();
     toast("เครื่องนี้ซิงก์แล้ว ครั้งต่อไปเปิดเว็บได้เลย");
@@ -1981,6 +2043,7 @@ function accountDialog(){
     };
     document.getElementById("aOff").onclick=()=>{
       try{ localStorage.removeItem(SYNCKEY); }catch(e){}
+      setBase(null);
       syncKey=""; mode="local"; setChip("","เก็บในเครื่องนี้"); closeModal(); toast("เลิกซิงก์เครื่องนี้แล้ว");
     };
     (window.qrcode?Promise.resolve():loadScript(QRLIB,QRSRI)).then(()=>{
@@ -2002,7 +2065,7 @@ function accountDialog(){
     },"เริ่มซิงก์");
 }
 document.getElementById("syncChip").onclick=accountDialog;
-(async function(){
+const cloudReady=(async function(){
   try{
     if(window.claude&&typeof window.claude.use==="function"){
       if(await initArtifact()) return;
@@ -2019,9 +2082,11 @@ try{
 render();
 if(CAN_QUOTE){
   setAutoRefresh();
-  const last=state.lastQuote ? new Date(state.lastQuote) : null;
-  const stale = !last || !isFinite(last.getTime()) || last.toDateString()!==new Date().toDateString();
-  if(stale && !state.isSample) setTimeout(()=>fetchQuotes("all", true), 1200);
+  cloudReady.then(()=>{      // รอข้อมูลจากคลาวด์ก่อน แล้วค่อยดึงราคา
+    const last=state.lastQuote ? new Date(state.lastQuote) : null;
+    const stale = !last || !isFinite(last.getTime()) || last.toDateString()!==new Date().toDateString();
+    if(stale && !state.isSample) fetchQuotes("all", true);
+  });
 }
 })();
 </script>
