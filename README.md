@@ -31,6 +31,7 @@
 | `site/` | service worker + manifest + ไอคอน (และ `index.html` ที่ build ออกมา ไม่เก็บใน git) |
 | `api/quote.js` | ราคาหุ้นล่าสุด ราคาปิดก่อนหน้า และเรตดอลลาร์ (Yahoo · Finnhub ถ้ามี key) |
 | `api/history.js` | ราคาปิดรายวันย้อนหลัง การแตกหุ้น เรตดอลลาร์ และ S&P 500 |
+| `mac/` | แอป Mac: `zsh mac/build.sh` สร้างและติดตั้งลง /Applications เปิดเองตอนเปิดเครื่อง |
 | `test/core.test.mjs` | ทดสอบสูตรและการรวมข้อมูล เทียบกับตัวคำนวณอิสระบนพอร์ตสุ่ม 400 แบบ: `node test/core.test.mjs` |
 | `api/levels.js` | คำนวณระดับราคาจากกราฟย้อนหลัง 1 ปี — swing high/low และ pivot points |
 
