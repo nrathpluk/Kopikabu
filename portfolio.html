@@ -536,6 +536,13 @@ dialog::backdrop{background:rgb(20 12 8/.58)}
 @media(max-height:480px) and (min-width:761px){.brand{height:52px}.floor,.sync{display:none}.nav a{height:52px}.fb{grid-template-columns:minmax(0,1fr) 300px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.arrive{animation-timing-function:steps(1)}.spin .ic{animation-duration:2.4s}}
 
+/* ---------- สลิป ---------- */
+html:not(.mac) .mac-only{display:none!important}
+.sls:empty{display:none}
+.sls li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:10px;background:var(--enamel-2);line-height:1.45}
+.sls li+li{margin-top:8px}.sls b,.sls .b{display:block}.sls .b{margin-top:2px;color:var(--ink-2)}
+.sls li.ok{background:var(--rim-tint)}.sls li.warn{background:var(--slip)}.sls li.warn .b{color:var(--slip-ink)}.sls .btn{flex:none}
+body.dropping:after{content:"วางสลิปตรงนี้";position:fixed;inset:14px;z-index:90;border:3px dashed var(--rim);border-radius:18px;background:color-mix(in srgb,var(--wall) 88%,transparent);display:grid;place-items:center;font:500 24px var(--fd);color:var(--rim-text);pointer-events:none}
 /* ---------- ฟอร์มทั่วไป ---------- */
 .vs{border-top:1px solid var(--line);padding:12px var(--ip) 14px;font-size:14px;color:var(--ink-2);line-height:1.55;text-wrap:pretty}.vs dl{margin:4px 0 2px;max-width:460px}.vs .b{margin-top:4px}
 #twr{display:inline}
@@ -597,6 +604,7 @@ button.sync{text-align:left}button.sync:hover{color:var(--ink)}
     <symbol id="i-set" viewBox="0 0 20 20"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></symbol>
     <symbol id="i-check" viewBox="0 0 20 20"><path d="M4 10.500l4 4 8-9"/></symbol>
     <symbol id="i-chart" viewBox="0 0 20 20"><path d="M3 14l4.500-5 3.500 3L17 5M3 17h14"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 20 20"><path d="M3 7V4.500A1.500 1.500 0 0 1 4.500 3H7M13 3h2.500A1.500 1.500 0 0 1 17 4.500V7M17 13v2.500a1.500 1.500 0 0 1-1.500 1.500H13M7 17H4.500A1.500 1.500 0 0 1 3 15.500V13M6.500 8h7M6.500 12h4.500"/></symbol>
     <symbol id="i-tag" viewBox="0 0 20 20"><path d="M3 3.500h6l8 8-5.500 5.500-8-8ZM6.500 7h.01"/></symbol>
   </defs>
 </svg>
@@ -634,6 +642,7 @@ button.sync{text-align:left}button.sync:hover{color:var(--ink)}
 <div class="menu" id="menu" popover>
   <p><i class="sdot"></i><span class="stx"></span></p>
   <button data-refresh><svg class="ic"><use href="#i-re"/></svg>อัปเดตราคา</button>
+  <button class="mac-only" data-act="slip"><svg class="ic"><use href="#i-scan"/></svg>อ่านจากสลิป</button>
   <button data-act="sync"><svg class="ic"><use href="#i-link"/></svg>ใช้กับเครื่องอื่น</button>
   <button data-act="backup"><svg class="ic"><use href="#i-save"/></svg>สำรองข้อมูล</button>
   <button data-act="settings"><svg class="ic"><use href="#i-set"/></svg>ตั้งค่า</button>
@@ -652,6 +661,7 @@ button.sync{text-align:left}button.sync:hover{color:var(--ink)}
     <div class="fb">
       <div class="fl">
         <div class="fld" style="grid-column:1/-1"><label for="f-sym">ชื่อหุ้น</label><div class="inp"><input id="f-sym" autocapitalize="characters" spellcheck="false" aria-describedby="e-sym"></div><p class="ferr" id="e-sym"></p></div>
+        <button type="button" class="btn w mac-only" data-act="slip"><svg class="ic"><use href="#i-scan"/></svg>อ่านจากสลิป</button>
         <div class="chips" id="chips" role="group" aria-label="เลือกจากหุ้นที่มีอยู่"></div>
         <div class="trio">
           <p>ใส่ 2 ใน 3 ช่องตามใบยืนยัน ช่องที่เหลือคำนวณให้</p>
@@ -795,6 +805,37 @@ function splitsDue(s,SP,today){const out={};s.lots.forEach(l=>{if(l.status!=='op
 function applySplit(s,sp,price){sp.ids.forEach(i=>{const l=s.lots.find(l=>l.id===i&&l.status==='open');if(!l||sp.date<=(l.adj||''))return;l.qty=+(l.qty*sp.ratio).toFixed(9);l.price=l.price/sp.ratio;l.adj=sp.date});
   const t=s.targets[sp.sym];if(t&&price)Object.keys(t).forEach(k=>{if(Math.abs(Math.log(t[k]/sp.ratio/price))<Math.abs(Math.log(t[k]/price)))t[k]=+(t[k]/sp.ratio).toFixed(4)})}
 
+/* ---------- สลิป ----------
+   L = บรรทัดที่ตัวอ่านภาพได้มา [{t,x,y,w,h}] ตำแหน่งเป็นสัดส่วน 0 ถึง 1 จากมุมบนซ้าย (รูปแบบของแอป Dime) */
+const TM={มค:1,กพ:2,มีค:3,เมย:4,พค:5,มิย:6,กค:7,สค:8,กย:9,ตค:10,พย:11,ธค:12};
+const amt=t=>{const m=String(t).replace(/,/g,'').match(/(\d+(?:\.\d+)?)\s*(USD|THB)/);return m?{v:+m[1],c:m[2],s:m[1]}:null};
+function readSlip(L){
+  const T=L.map(l=>({...l,t:String(l.t).replace(/\s+/g,' ').trim(),cy:l.y+l.h/2})).sort((a,b)=>a.y-b.y),find=re=>T.find(l=>re.test(l.t));
+  /* ค่าของหัวข้อ: อยู่ขวามือในแถวเดียวกันก่อน ไม่มีค่อยดูบรรทัดถัดลงมาในคอลัมน์เดียวกัน */
+  const val=(re,ok)=>{const k=find(re);if(!k)return null;const side=T.filter(l=>l!==k&&l.x>k.x+k.w*.8&&Math.abs(l.cy-k.cy)<.014&&ok(l.t)).sort((a,b)=>a.x-b.x)[0];
+    return side||T.filter(l=>l.cy>k.cy+.008&&l.cy<k.cy+.062&&l.x+l.w>k.x&&Math.abs(l.x-k.x)<.06&&ok(l.t))[0]||(k.x<.3?T.filter(l=>l.cy>k.cy+.008&&l.cy<k.cy+.062&&l.x>.45&&ok(l.t))[0]:null)||null};
+  const HEAD=/^(ซื้อ|ซือ|ชื้อ|ชือ|ซี้อ|ขาย)\s*([A-Z][A-Z0-9.\-]{0,7})?$/,h=T.find(l=>HEAD.test(l.t)&&l.y<.45);if(!h)return{error:'none'};
+  const m=h.t.match(HEAD),side=m[1]==='ขาย'?'sell':'buy';let sym=m[2]||'';if(!sym){const n=T.find(l=>l!==h&&Math.abs(l.cy-h.cy)<.014&&l.x>h.x&&/^[A-Z][A-Z0-9.\-]{0,7}$/.test(l.t));sym=n?n.t:''}
+  const tot=T.find(l=>l.cy>h.cy&&l.cy<h.cy+.07&&amt(l.t)&&!/ราคา/.test(l.t)),pr=val(/ราคาที่ได้จริง/,amt),isQ=t=>/^\d[\d,]*(\.\d+)?$/.test(t),qt=val(/^จำนวนหุ้น/,isQ),vl=val(/^มูลค่าหุ้น/,amt);
+  /* ค่าธรรมเนียมทุกแถวที่อยู่ใต้มูลค่าหุ้นรวมกัน (ค่าคอม ภาษี และค่าธรรมเนียมตอนขาย) */
+  const FEE=/^(ค่าคอม|ภาษี|ค่าธรรมเนียม|SEC|TAF|FINRA)/i,rows=T.filter(l=>FEE.test(l.t)),fees=rows.map(k=>{const v=T.filter(l=>l!==k&&l.x>k.x+k.w*.8&&Math.abs(l.cy-k.cy)<.014&&amt(l.t))[0];return v&&amt(v.t)});
+  const rt=T.map(l=>l.t.match(/USD\s*[=:]\s*([\d.]+)\s*THB/)).find(Boolean);
+  const isD=t=>/\d{1,2}\s*[ก-ฮ][ก-๙. ]*\d{2,4}\s*-?\s*\d{1,2}[:.]\d{2}/.test(t),dl=val(/^วันที่คำสั่งส[ำํา]*เร/,isD);let date='',when='';
+  if(dl){const x=dl.t.match(/(\d{1,2})\s*([ก-ฮ][ก-๙. ]*?)\s*(\d{4}|\d{2})\s*-?\s*(\d{1,2})[:.](\d{2})/),mo=x&&TM[x[2].replace(/[. ]/g,'')];if(mo){let y=+x[3];if(y<100)y+=2500;if(y>2400)y-=543;
+    const u=Date.UTC(y,mo-1,+x[1],+x[4]-7,+x[5]);/* เวลาไทย → วันซื้อขายตามเวลานิวยอร์ก */if(new Date(u+7*36e5).getUTCDate()===+x[1]){date=nyDate(u);when=u}}}
+  const P=pr&&amt(pr.t),Q=qt&&+qt.t.replace(/,/g,''),V=vl&&amt(vl.t),A=tot&&amt(tot.t),rate=rt?+rt[1]:0,o={side,sym,qty:Q||0,price:P&&P.c==='USD'?P.v:0,date,when,rate,total:A,raw:[P&&P.s,qt&&qt.t.replace(/,/g,'')].filter(Boolean),bad:[]};
+  const cur=A?A.c:V?V.c:'USD',k=cur==='THB'?rate:1,fee=fees.reduce((a,f)=>a+(f?f.v:0),0);o.fee=k?+(fee/k).toFixed(6):0;
+  if(!sym)o.bad.push('อ่านชื่อหุ้นไม่ได้');if(!o.qty)o.bad.push('อ่านจำนวนหุ้นไม่ได้');if(!o.price)o.bad.push('อ่านราคาไม่ได้');
+  if(!date){const w=find(/ยกเลิก|รอดำเนินการ|ไม่สำเร็จ|รอจับคู่/);o.bad.push(w?'คำสั่งนี้ยังไม่สำเร็จ':'อ่านวันที่สำเร็จไม่ได้')}
+  if(cur==='THB'&&!rate)o.bad.push('อ่านเรตไม่ได้');if(!rows.length||fees.some(f=>!f||f.c!==cur))o.bad.push('อ่านค่าคอมไม่ครบ');
+  /* ตรวจยอด เผื่อเฉพาะการปัดเศษที่แอปต้นทางแสดง */
+  if(o.qty&&o.price&&k){const x=o.qty*o.price*k,tol=.0055+.0051*o.qty*k+(k>1?.0051*o.qty*o.price:0);
+    if(!V||V.c!==cur||Math.abs(V.v-x)>tol)o.bad.push('จำนวน × ราคา ไม่ตรงกับมูลค่าหุ้นในสลิป');
+    if(!A||!V||Math.abs(A.v-(V.v+(side==='sell'?-fee:fee)))>.0151)o.bad.push('ยอดรวมในสลิปไม่ตรงกับมูลค่าหุ้นกับค่าคอม')}
+  return o}
+const slipDup=(s,o)=>s.lots.some(l=>l.symbol===o.sym&&(o.side==='buy'?l.date===o.date&&Math.abs(l.price-o.price)<.006&&Math.abs(l.qty-o.qty)<1e-7:l.status==='closed'&&l.sellDate===o.date&&Math.abs(l.sellPrice-o.price)<.006))
+  &&(o.side==='buy'||Math.abs(s.lots.filter(l=>l.symbol===o.sym&&l.status==='closed'&&l.sellDate===o.date&&Math.abs(l.sellPrice-o.price)<.006).reduce((a,l)=>a+l.qty,0)-o.qty)<1e-7);
+
 /* ---------- เวลาตลาด ---------- */
 const HOL=new Set('2027-01-01 2027-01-18 2027-02-15 2027-03-26 2027-05-31 2027-06-18 2027-07-05 2027-09-06 2027-11-25 2027-12-24 2028-01-17 2028-02-21 2028-04-14 2028-05-29 2028-06-19 2028-07-04 2028-09-04 2028-11-23 2028-12-25'.split(' '));
 const HALF=new Set('2027-11-26 2028-07-03 2028-11-24'.split(' ')),endOf=d=>HALF.has(d)?780:960;
@@ -894,7 +935,7 @@ function build(s,HX,now=Date.now(),SP={}){
   /* ล็อตที่ใช้เรตตั้งต้นเก่า 36.20 โดยไม่ได้ยืนยัน และต่างจากเรตตลาดวันนั้น */
   const fxBad=lots.filter(l=>l.ccy==='USD'&&!l.fxOk&&l.fx===OLD_FX).map(l=>({l,m:onDay(HX[FXS],l.date)})).filter(x=>x.m&&Math.abs(x.m/x.l.fx-1)>.005);
   return{H,T,hist,splits:splitsDue(s,SP,TODAY),PX,FX,FXP,DP,TODAY,SES,DAYS,HIST,fxBad,costN,costB,DB:{lots,closed,sold,div,cash,watch:s.watch.map(w=>({id:w.id,sym:w.sym,ccy:w.ccy})),targets}}}
-return{FXS,BX,splitsDue,applySplit,DAY,uid,clone,blank,normalize,same,merge,owned,revert,sell,unsell,saleLots,market,build,onDay,nyDate,symOf,isDate,autoFx,fxNow,pos}})();
+return{readSlip,slipDup,FXS,BX,splitsDue,applySplit,DAY,uid,clone,blank,normalize,same,merge,owned,revert,sell,unsell,saleLots,market,build,onDay,nyDate,symOf,isDate,autoFx,fxNow,pos}})();
 
 (()=>{'use strict';
 /* ================= FORMAT ================= */
@@ -1280,7 +1321,7 @@ const dOf=k=>Core.isDate(gv(k).value)&&gv(k).value<=today()?gv(k).value:'';
 const rateHint=d=>`เรตตลาดวันนั้น ${nf(rateOn(d),2)}`;
 
 /* ---------- ขาย ---------- */
-function openSell(sym,{lotId,key}={}){const ed=key&&DB.sold.find(s=>s.key===key);if(ed)sym=ed.sym;const h=MD.H.find(h=>h.sym===sym),lot=lotId&&DB.lots.find(l=>l.id===lotId);if(!ed&&!h)return;
+function openSell(sym,{lotId,key,fill}={}){const ed=key&&DB.sold.find(s=>s.key===key);if(ed)sym=ed.sym;const h=MD.H.find(h=>h.sym===sym),lot=lotId&&DB.lots.find(l=>l.id===lotId);if(!ed&&!h)return;
   const max=ed?ed.qty:lot?lot.qty:h.qty,c=ed?ed.ccy:h.ccy;let autoFx=!ed,autoFee=!ed;
   sheetUp({title:ed?`รายการขาย ${sym}`:`บันทึกการขาย ${sym}`,saveText:ed?'บันทึก':'บันทึกการขาย',focus:ed?'p':'q',body:
     fld('q',ed?'จำนวนที่ขาย':'จำนวนที่ขาย',{v:ed?max:'',at:ed?'readonly':'',hint:ed?'':`มีอยู่ ${qn(max)} หุ้น`})+fld('p','ราคาขายต่อหุ้น',{pre:CUR[c],v:(ed?ed.sell:h.p).toFixed(2)})
@@ -1294,7 +1335,8 @@ function openSell(sym,{lotId,key}={}){const ed=key&&DB.sold.find(s=>s.key===key)
     save:()=>{const q=gnum('q'),p=gnum('p'),d=dOf('d'),fx=gnum('fx')||1,fee=gnum('fee');if(!q)return gerr('q','ใส่จำนวนหุ้นก่อน');if(q>max+1e-7)return gerr('q',`มีแค่ ${qn(max)} หุ้น`);if(!p)return gerr('p','ใส่ราคาขายก่อน');if(!d)return gerr('d','เลือกวันที่ก่อน');if(c==='USD'&&!gnum('fx'))return gerr('fx','ใส่เรตวันที่ขาย');
       if(ed){if(d<ed.date)return gerr('d','วันที่ขายอยู่ก่อนวันที่ซื้อ');return()=>change(s=>Core.saleLots(s,key).forEach(l=>{l.sellPrice=p;l.sellDate=d;l.sellFee=fee*l.qty/ed.qty;if(l.ccy==='USD')l.fxSell=fx}),`แก้รายการขาย ${sym} แล้ว`)}
       const can=(lot?[lot]:h.lots).filter(l=>l.date<=d).reduce((a,l)=>a+l.qty,0);if(q>can+1e-7)return gerr('d',can?`วันนั้นมีหุ้นแค่ ${qn(can)} หุ้น`:'วันที่ขายอยู่ก่อนวันที่ซื้อ');
-      return()=>{sold_=true;if(!change(s=>Core.sell(s,{sym,lotId,qty:Math.min(q,max),price:p,date:d,fx,fee}),`บันทึกการขาย ${sym} ${qn(q)} หุ้นแล้ว`))toast('รายการนี้ถูกแก้จากอีกเครื่องแล้ว เปิดใหม่อีกครั้ง')}}})}
+      return()=>{sold_=true;if(!change(s=>Core.sell(s,{sym,lotId,qty:Math.min(q,max),price:p,date:d,fx,fee}),`บันทึกการขาย ${sym} ${qn(q)} หุ้นแล้ว`))toast('รายการนี้ถูกแก้จากอีกเครื่องแล้ว เปิดใหม่อีกครั้ง')}}});
+  if(fill){autoFx=!fill.fx;autoFee=false;if(fill.qty)gv('q').value=fill.qty;if(fill.price)gv('p').value=fill.price;gv('fee').value=f2(fill.fee||0);if(fill.fx)gv('fx').value=f2(fill.fx);if(fill.date&&fill.date<=today())gv('d').value=fill.date;G.input('');dirty=true}}
 
 /* ---------- ปันผล ---------- */
 const allSyms=()=>[...new Set([...MD.H.map(h=>h.sym),...DB.sold.map(s=>s.sym)])];
@@ -1373,7 +1415,46 @@ function openSplit(i){const x=MD.splits[i];if(!x)return;const L=x.ids.map(id=>st
   sheetUp({title:`${x.sym} ${x.ratio>=1?'แตกหุ้น':'รวมหุ้น'}`,close:'ยังไม่แน่ใจ',body:`<p class="w">เมื่อ ${td(x.date)} หุ้น 1 หุ้นกลายเป็น ${qn(x.ratio,4)} หุ้น คุณบันทึกว่าซื้อก่อนวันนั้น ${qn(q)} หุ้น เปิดแอปที่ซื้อหุ้นดูว่าตอนนี้มีกี่หุ้น</p>
     <button type="button" class="btn pri w" data-sp="1">ตอนนี้มี ${qn(q*x.ratio)} หุ้น ปรับให้</button><button type="button" class="btn w" data-sp="">ตอนนี้มี ${qn(q)} หุ้น ถูกแล้ว</button><p class="hint w">เงินที่จ่ายไปไม่เปลี่ยน เปลี่ยนแค่จำนวนหุ้นกับราคาต่อหุ้น</p>`,
     click:e=>{const b=e.target.closest('[data-sp]');if(!b)return;closeSheet();change(s=>{if(b.dataset.sp)Core.applySplit(s,x,p);else x.ids.forEach(id=>{const l=s.lots.find(l=>l.id===id);if(l)l.adj=x.date})},b.dataset.sp?`ปรับจำนวน ${x.sym} แล้ว`:`ใช้จำนวน ${x.sym} ตามเดิม`)}})}
-const ACT={split:b=>openSplit(+b.dataset.i),sync:openSync,backup:openBackup,settings:openSettings,watch:openWatch,cash:b=>openCash(b.dataset.id),div:b=>openDiv(b.dataset.s||'',b.dataset.id),sell:b=>openSell(b.dataset.s),editsale:b=>openSell('',{key:b.dataset.id}),
+/* ---------- อ่านจากสลิป (ทำงานในแอป Mac: ตัวอ่านภาพของ macOS อ่านในเครื่อง รูปไม่ถูกส่งหรือเก็บ) ---------- */
+const NATIVE=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.slip;
+document.documentElement.classList.toggle('mac',!!NATIVE);
+let SL=[],slBusy=false;
+const b64=f=>new Promise((y,n)=>{const r=new FileReader();r.onload=()=>y(String(r.result).split(',')[1]||'');r.onerror=n;r.readAsDataURL(f)});
+async function dayClose(sym,d){if(!HX.s[sym]){try{const j=await(await fetch('/api/history?symbols='+encodeURIComponent(sym),{signal:AbortSignal.timeout(12000)})).json();if((j.series||{})[sym]){HX.s[sym]=j.series[sym];if(j.splits&&j.splits[sym])HX.sp[sym]=j.splits[sym]}}catch(e){}}return Core.onDay(HX.s[sym],d)}
+async function readOne(x){try{const a=await NATIVE.postMessage(await b64(x.f)),o=Core.readSlip(a.lines.map(l=>({t:l[0],x:l[1],y:l[2],w:l[3],h:l[4]})));x.o=o;
+    if(o.error){x.st='none';return}
+    /* อ่านซ้ำด้วยตัวอ่านอีกแบบ ตัวเลขสำคัญต้องออกมาเหมือนกัน */
+    const alt=a.alt.join(' ').replace(/,/g,'');if(o.raw.some(v=>!alt.includes(v)))o.bad.push('อ่านตัวเลขสองรอบได้ไม่เหมือนกัน');
+    if(o.sym&&o.date){const c=await dayClose(o.sym,o.date);if(!c)o.bad.push(`หาราคาของ ${o.sym} มาเทียบไม่ได้`);else if(Math.abs(o.price/c-1)>.2)o.bad.push(`ราคาห่างจากราคาตลาดวันนั้น $${nf(c,2)} มาก`)}
+    if(o.date){const m=Core.onDay(HX.s[FXS],o.date);if(o.rate&&m&&Math.abs(o.rate/m-1)>.04)o.bad.push('เรตในสลิปห่างจากเรตตลาดมาก');o.fx=o.rate||(m?+m.toFixed(2):0);if(!o.fx)o.bad.push('ไม่มีเรตในสลิป');if(o.date>TODAY)o.bad.push('วันที่อยู่ในอนาคต')}
+    if(o.side==='sell'){const h=DB.lots.filter(l=>l.sym===o.sym&&l.date<=o.date).reduce((a,l)=>a+l.qty,0);if(h+1e-7<o.qty)o.bad.push(`ในพอร์ตมี ${o.sym} ${qn(h)} หุ้น ไม่พอขาย`)}
+    if(Core.slipDup(state,o)){x.st='dup';return}if(o.bad.length){x.st='check';return}saveSlip(x)}
+  catch(e){x.st='fail'}}
+function saveSlip(x){const o=x.o,a=Core.owned(state);if(o.side==='sell'){if(!Core.sell(state,{sym:o.sym,qty:o.qty,price:o.price,date:o.date,fx:o.fx,fee:o.fee})){x.st='check';return}}
+  else{state.lots.push({id:uid(),symbol:o.sym,ccy:'USD',qty:o.qty,price:o.price,date:o.date,note:'',status:'open',fxBuy:o.fx,fee:o.fee,fxOk:true});state.watch=state.watch.filter(w=>w.sym!==o.sym)}
+  x.undo=[a,Core.owned(state)];x.st='ok';open_=o.sym;x.isNew=!PX[o.sym];persist()}
+const slLine=o=>`${o.side==='sell'?'ขาย':'ซื้อ'} ${o.qty?qn(o.qty):'?'} หุ้น ที่ ${o.price?px(o.price,'USD'):'?'}`;
+function drawSlips(){const b=$('#sls');if(!b)return;b.innerHTML=SL.map((x,i)=>{const o=x.o||{},t=o.total,row=(h,s,c,btn='')=>`<li class="${c}"><span><b>${h}</b><span class="b">${s}</span></span>${btn}</li>`,bt_=(k,n)=>`<button type="button" class="btn" data-sl="${k}" data-i="${i}">${n}</button>`;
+    const more=o.sym||o.qty?[slLine(o),t?`${o.side==='sell'?'ได้':'จ่าย'} ${t.c==='THB'?'฿':'$'}${nf(t.v,2)}`:'',o.date?td(o.date):'',o.fx?`เรต ${nf(o.fx,2)}${o.rate?'':' (ตลาด)'}`:''].filter(Boolean).map(v=>`<span class="nw">${v}</span>`).join(' · '):'';
+    return x.st==='wait'?row('กำลังอ่าน',i?'รอคิว':slWarm?'ครู่เดียว':'ครั้งแรกอาจใช้เวลาราวครึ่งนาที','')
+      :x.st==='ok'?row(`บันทึก ${o.sym} แล้ว`,more,'ok',bt_('undo','เลิกทำ')):x.st==='undone'?row(`ไม่ได้บันทึก ${o.sym}`,more,'')
+      :x.st==='dup'?row(`${o.sym} บันทึกไว้อยู่แล้ว`,more,'',bt_('again','บันทึกซ้ำ')):x.st==='check'?row(`${o.sym||'สลิปนี้'} ยังไม่ได้บันทึก`,`${esc(o.bad.join(' · '))}${more?'<br>'+more:''}`,'warn',bt_('open','ตรวจ'))
+      :row(x.st==='none'?'ไม่ใช่สลิปที่อ่านได้':'อ่านรูปนี้ไม่ได้',x.st==='none'?'ใช้ภาพหน้า "รายละเอียดคำสั่ง" ของ Dime':'ลองส่งรูปใหม่อีกครั้ง','warn')}).join('')}
+let slWarm=false;
+function slipSheet(){sheetUp({title:'อ่านจากสลิป',body:`<ul class="w sls" id="sls" aria-live="polite"></ul><label class="btn w drop" style="cursor:pointer">เลือกรูปสลิป<input type="file" id="g-slip" accept="image/*" multiple class="sr"></label><p class="hint w">ลากรูปมาวางในหน้าต่าง หรือกด ⌘V ก็ได้ หลายใบพร้อมกันได้ รูปถูกอ่านในเครื่องนี้และไม่ถูกเก็บ</p>`,
+    input:k=>{if(k==='slip'){addSlips(gv('slip').files);gv('slip').value=''}},click:e=>{const b=e.target.closest('[data-sl]');if(!b)return;const x=SL[+b.dataset.i],o=x.o,k=b.dataset.sl;
+      if(k==='undo'){Core.revert(state,...x.undo);persist();x.st='undone'}if(k==='again'){if(o.bad.length)x.st='check';else saveSlip(x)}
+      if(k==='open'){x.st='undone';closeSheet();const h=MD.H.find(h=>h.sym===o.sym);if(o.side==='sell'&&h)openSell(o.sym,{fill:o});else if(o.side==='sell')toast(`ยังไม่มี ${o.sym||'หุ้นนี้'} ในพอร์ต บันทึกการซื้อก่อน`);else openBuy(o.sym||'',{fill:o});return}drawSlips()}});drawSlips()}
+async function addSlips(fs){const a=[...fs].filter(f=>/^image\//.test(f.type)||/\.(heic|png|jpe?g)$/i.test(f.name));if(!a.length)return;
+  if(!NATIVE){toast('อ่านสลิปได้ในแอป Kopikabu บน Mac');return}
+  if(sheet&&!$('#gen .sls')){if(dirty){toast('บันทึกหรือปิดฟอร์มนี้ก่อน แล้วส่งสลิปอีกครั้ง');return}closeSheet()}
+  if(!slBusy&&!$('#gen[open] .sls'))SL=[];SL.push(...a.map(f=>({f,st:'wait'})));if(!$('#gen[open] .sls'))slipSheet();else drawSlips();
+  if(slBusy)return;slBusy=true;let x;while(x=SL.find(x=>x.st==='wait')){await readOne(x);slWarm=true;delete x.f;drawSlips()}slBusy=false;if(SL.some(x=>x.isNew))refresh(true);loadHistory()}
+addEventListener('dragover',e=>{if([...(e.dataTransfer||{}).types||[]].includes('Files')){e.preventDefault();document.body.classList.add('dropping')}});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dropping')});
+addEventListener('drop',e=>{document.body.classList.remove('dropping');if(e.dataTransfer&&e.dataTransfer.files.length){e.preventDefault();addSlips(e.dataTransfer.files)}});
+addEventListener('paste',e=>{const f=e.clipboardData&&e.clipboardData.files;if(f&&f.length){e.preventDefault();addSlips(f)}});
+const ACT={slip:()=>{if(sheet&&!dirty)closeSheet();SL=slBusy?SL:[];slipSheet()},split:b=>openSplit(+b.dataset.i),sync:openSync,backup:openBackup,settings:openSettings,watch:openWatch,cash:b=>openCash(b.dataset.id),div:b=>openDiv(b.dataset.s||'',b.dataset.id),sell:b=>openSell(b.dataset.s),editsale:b=>openSell('',{key:b.dataset.id}),
   unsell:b=>{const x=DB.sold.find(s=>s.key===b.dataset.id);if(x)change(s=>Core.unsell(s,x.key),`ยกเลิกการขาย ${x.sym} แล้ว หุ้นกลับเข้าพอร์ต`)},price:b=>openPrice(b.dataset.s||open_),chartlv:b=>openChartLv(b.dataset.s||open_),sector:b=>openSector(b.dataset.s||open_),sdiv:()=>openDiv(open_),
   fxfix:()=>{const a=MD.fxBad.map(x=>[x.l.id,x.m]);change(s=>a.forEach(([i,m])=>{const l=s.lots.find(l=>l.id===i);if(l){l.fxBuy=+m.toFixed(2);l.fxOk=true}}),'ใช้เรตตลาดของวันที่ซื้อแล้ว')},
   fxkeep:()=>{const a=MD.fxBad.map(x=>x.l.id);change(s=>a.forEach(i=>{const l=s.lots.find(l=>l.id===i);if(l)l.fxOk=true}),'ใช้เรต 36.20 ต่อไป')}};
@@ -1382,14 +1463,15 @@ const ACT={split:b=>openSplit(+b.dataset.i),sync:openSync,backup:openBackup,sett
 let F={};const dlg=$('#dlg'),I=k=>$('#f-'+k),num=k=>{const v=parseFloat(I(k).value.replace(/,/g,''));return isFinite(v)?v:0},fl=dlg.querySelector('.fl'),form=dlg.querySelector('form');
 const ferr=(k,m)=>{const i=I(k);m?i.setAttribute('aria-invalid','true'):i.removeAttribute('aria-invalid');$('#e-'+k).textContent=m||''};
 const known=s=>[...DB.lots,...DB.watch].find(l=>l.sym===s);
-function openBuy(sym,{lot}={}){if(sheet)return;const w=lot||known(sym);
+function openBuy(sym,{lot,fill}={}){if(sheet)return;const w=lot||known(sym);
   F={ccy:w?w.ccy:'USD',auto:lot?'paid':'qty',last:lot?['qty','price']:['price','paid'],autoPx:!lot,autoFee:!lot||lot.fee==null,autoFx:!lot,lot,pick:!sym};
   ['sym','qty','price','paid','fx','date'].forEach(k=>ferr(k));F.look='';
   I('sym').value=sym||'';I('price').value=lot?lot.price:priceOf(sym)?priceOf(sym).toFixed(2):'';I('qty').value=lot?lot.qty:'';I('paid').value='';
   I('fx').value=f2(lot&&lot.fx||FX);I('date').value=lot?lot.date:TODAY;I('date').max=TODAY;I('note').value=lot&&lot.note||'';if(lot&&lot.fee!=null)I('fee').value=f2(lot.fee);
   dlg._save=lot?'บันทึก':'บันทึกการซื้อ';$('#bt').textContent=lot?`รายการซื้อ ${sym}`:'บันทึกการซื้อ';$('#eb').hidden=!lot;$('#eb').style.display=lot?'':'none';fl.classList.toggle('full',!!lot);form.classList.remove('sl');$('#pin').setAttribute('aria-expanded',false);
   $('#chips').innerHTML=[...new Set([...MD.H.map(h=>h.sym),...DB.watch.map(w=>w.sym)])].map(s=>`<button type="button" class="btn" data-pick="${s}">${s}</button>`).join('');
-  calc();openSheet(dlg,sym?(lot?I('qty'):I('paid')):I('sym'));dlg.querySelector('.fb').scrollTop=0}
+  if(fill){F.auto='paid';F.last=['qty','price'];F.autoPx=false;F.autoFee=false;if(fill.fx)F.autoFx=false;I('qty').value=fill.qty||'';I('price').value=fill.price||'';I('fee').value=f2(fill.fee||0);if(fill.fx)I('fx').value=f2(fill.fx);if(fill.date&&fill.date<=TODAY)I('date').value=fill.date;fl.classList.add('full')}
+  calc();openSheet(dlg,sym?(lot||fill?I('qty'):I('paid')):I('sym'));if(fill)dirty=true;dlg.querySelector('.fb').scrollTop=0}
 function calc(){const u=F.ccy==='USD',rt=rateOf(F.ccy);let q=num('qty'),p=num('price'),t=num('paid');
   if(F.autoFee){const base=F.auto==='paid'?q*p:t/(1+rt);I('fee').value=(base*rt).toFixed(2)}const fee=num('fee');
   if(F.auto==='qty'){q=p&&t>fee?+((t-fee)/p).toFixed(7):0;I('qty').value=q?qn(q).replace(/,/g,''):''}

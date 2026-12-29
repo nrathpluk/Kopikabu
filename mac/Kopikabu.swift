@@ -1,12 +1,14 @@
 // แอป Mac ของ Kopikabu: หน้าต่างเดียวที่เปิดเว็บจริง ข้อมูลเก็บในแอปและซิงก์ด้วยลิงก์ส่วนตัวเหมือนเบราว์เซอร์
 // สร้างและติดตั้งด้วย mac/build.sh
 import Cocoa
+import ImageIO
 import ServiceManagement
+import Vision
 import WebKit
 
 let home = URL(string: "https://stock-cost-book.vercel.app/")!
 
-final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandlerWithReply {
     var window: NSWindow!
     var web: WKWebView!
     var tint: NSKeyValueObservation?
@@ -17,6 +19,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
         let c = WKWebViewConfiguration()
         c.websiteDataStore = .default()
         c.limitsNavigationsToAppBoundDomains = true // ทำให้ service worker ทำงาน จึงเปิดได้ตอนไม่มีเน็ต
+        c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "slip")
         web = WKWebView(frame: .zero, configuration: c)
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -58,6 +61,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
         }
         menu()
         load()
+        warm()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
 
@@ -123,6 +127,43 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
         a.messageText = t; i.stringValue = d ?? ""; a.accessoryView = i
         a.addButton(withTitle: "ตกลง"); a.addButton(withTitle: "ยกเลิก")
         a.beginSheetModal(for: window) { done($0 == .alertFirstButtonReturn ? i.stringValue : nil) }
+    }
+
+    // MARK: อ่านข้อความในรูปสลิปด้วยตัวอ่านของ macOS ในเครื่อง รูปไม่ถูกบันทึกหรือส่งออก
+    // คืน lines = [[ข้อความ, x, y, กว้าง, สูง]] จากตัวอ่านไทย+อังกฤษ และ alt = ข้อความจากตัวอ่านอังกฤษล้วน ใช้เทียบตัวเลข
+    static func read(_ image: CGImage, _ langs: [String]) throws -> [[Any]] {
+        let r = VNRecognizeTextRequest()
+        r.recognitionLevel = .accurate
+        r.recognitionLanguages = langs
+        r.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage: image).perform([r])
+        return (r.results ?? []).compactMap { o in
+            guard let t = o.topCandidates(1).first else { return nil }
+            let b = o.boundingBox
+            return [t.string, b.minX, 1 - b.maxY, b.width, b.height]
+        }
+    }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage, replyHandler reply: @escaping @MainActor (Any?, String?) -> Void) {
+        guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.host == home.host, let s = m.body as? String, s.count < 60_000_000, let d = Data(base64Encoded: s) else { reply(nil, "bad_input"); return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            var out: [String: Any]?
+            if let src = CGImageSourceCreateWithData(d as CFData, nil), let img = CGImageSourceCreateImageAtIndex(src, 0, nil),
+               let a = try? App.read(img, ["th-TH", "en-US"]), let b = try? App.read(img, ["en-US"]) {
+                out = ["lines": a, "alt": b.map { $0[0] }]
+            }
+            DispatchQueue.main.async { reply(out, out == nil ? "unreadable" : nil) }
+        }
+    }
+    // ครั้งแรกของเครื่อง macOS ใช้เวลาเตรียมตัวอ่านราวครึ่งนาที จึงเตรียมไว้ก่อนหลังเปิดแอป
+    func warm() {
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 6) {
+            guard let c = CGContext(data: nil, width: 320, height: 120, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return }
+            c.setFillColor(.white); c.fill(CGRect(x: 0, y: 0, width: 320, height: 120))
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false)
+            NSAttributedString(string: "ซื้อ 1.23 USD", attributes: [.font: NSFont.systemFont(ofSize: 36), .foregroundColor: NSColor.black]).draw(at: NSPoint(x: 16, y: 36))
+            guard let i = c.makeImage() else { return }
+            _ = try? App.read(i, ["th-TH", "en-US"]); _ = try? App.read(i, ["en-US"])
+        }
     }
 
     // MARK: ปิดหน้าต่างแล้วแอปยังอยู่ใน Dock กดไอคอนเพื่อเปิดกลับ
